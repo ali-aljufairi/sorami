@@ -12,7 +12,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Run only the suites whose code a pull request changes. Manual runs check everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      portal: ${{ steps.paths.outputs.portal }}
+      python: ${{ steps.paths.outputs.python }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: paths
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            printf 'frontend=true\nportal=true\npython=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The pull request checkout is a merge commit whose first parent is the base branch.
+          files="$(git diff --name-only HEAD^1 HEAD)"
+          printf '%s\n' "$files"
+          has() { if printf '%s\n' "$files" | grep -qE "$1"; then echo true; else echo false; fi; }
+          shared='^\.github/workflows/verify-sorami\.yml$'
+          echo "frontend=$(has "^lang-portal/frontend/|$shared")" >> "$GITHUB_OUTPUT"
+          portal_files="$(printf '%s\n' "$files" | grep -vE '^lang-portal/frontend/' || true)"
+          if printf '%s\n' "$portal_files" | grep -qE "^lang-portal/|^scripts/test-portal\.sh$|$shared"; then
+            echo "portal=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "portal=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "python=$(has "^(agent|writing-practice)/|^scripts/test-python\.sh$|$shared")" >> "$GITHUB_OUTPUT"
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     # Playwright can't install Chromium on ubuntu-latest (26.04) yet, so stay on 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -54,6 +88,8 @@ jobs:
           # The runner has four cores; leave one for the public journey and the bundler.
           SIGNED_IN_CONCURRENCY: '3'
   portal:
+    needs: changes
+    if: needs.changes.outputs.portal == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -65,6 +101,8 @@ jobs:
       - run: docker pull postgres:17-alpine
       - run: bash scripts/test-portal.sh
   python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
