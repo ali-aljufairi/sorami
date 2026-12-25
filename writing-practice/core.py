@@ -441,7 +441,8 @@ class JapaneseApp:
             logger.error("Failed to grade sentence image (%s)", type(exc).__name__)
             return "", target, "C", "Error processing submission. Please try again."
 
-    def get_random_word(self, token: str | None = None):
+    def fetch_random_word(self, token: str | None = None) -> dict:
+        """Return a random word without storing it, so concurrent requests stay separate."""
         url = f"{self.api_base_url}/api/langportal/words/random"
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         response = requests.get(url, headers=headers, timeout=10)
@@ -457,15 +458,18 @@ class JapaneseApp:
         if not isinstance(japanese, str) or not japanese.strip():
             raise ValueError("The word has no readable form.")
 
-        self.current_word = {
+        return {
             "japanese": japanese,
             "english": word.get("english", ""),
             "romaji": word.get("romaji", ""),
             "parts": word.get("parts", {"type": "noun"}),
             "id": word.get("id", 0),
         }
+
+    def get_random_word(self, token: str | None = None):
+        self.current_word = self.fetch_random_word(token)
         return (
-            japanese,
+            self.current_word["japanese"],
             self.current_word["english"],
             self.current_word["romaji"],
             "Write this word in Japanese characters",
@@ -528,11 +532,15 @@ class JapaneseApp:
         return translation, grade, result.split("Feedback:")[-1].strip()
 
     def generate_sentence(self, word):
-        """Generate a sentence using Groq API with JSON mode"""
+        """Generate a sentence and keep it as the current one for the Streamlit app."""
+        self.current_sentence_data = self.build_sentence(word)
+        return self.current_sentence_data.sentence
+
+    def build_sentence(self, word) -> Sentence:
+        """Generate a sentence using Groq API with JSON mode, without storing it."""
         japanese = word.get("japanese")
         if isinstance(japanese, str) and japanese.strip() in {"ちくちく", "ちくちくと"}:
-            self.current_sentence_data = PRICKLING_SENTENCE
-            return self.current_sentence_data.sentence
+            return PRICKLING_SENTENCE
 
         try:
             sentence_schema = json.dumps(Sentence.model_json_schema(), indent=2)
@@ -560,11 +568,7 @@ Make sure all fields are filled with appropriate values. If there are no kanji c
                 json_mode=True,
             )
 
-            sentence_data = Sentence.model_validate_json(content)
-
-            self.current_sentence_data = sentence_data
-
-            return sentence_data.sentence
+            return Sentence.model_validate_json(content)
         except ValueError:
             logger.warning("Could not generate structured sentence. Trying plain text.")
             try:
@@ -574,14 +578,12 @@ Make sure all fields are filled with appropriate values. If there are no kanji c
                     "Return only the sentence in Japanese without any explanation.",
                 )
 
-                self.current_sentence_data = Sentence(
+                return Sentence(
                     sentence=fallback_sentence,
                     english=f"Sentence with {word.get('english', '')}",
                     kanji=word.get("japanese", ""),
                     romaji=word.get("romaji", ""),
                 )
-
-                return fallback_sentence
             except ValueError:
                 raise ValueError("Could not generate a practice sentence.") from None
 
