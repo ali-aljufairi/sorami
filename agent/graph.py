@@ -2,6 +2,8 @@
 LangGraph workflow definition for Learning Plan Generator.
 """
 
+from functools import cache
+
 from langgraph.graph import END, START, StateGraph
 from models.schemas import State
 from nodes.learning_plan_email_node import send_learning_plan_email_node
@@ -21,9 +23,11 @@ class PlanState(State, total=False):
     email_recipient: str
 
 
+@cache
 def create_learning_plan_graph():
     """
-    Create and compile the Learning Plan Generator workflow graph.
+    Create and compile the Learning Plan Generator workflow graph once per process.
+    The compiled graph keeps no state between runs, so requests share it.
 
     Returns:
         object: The compiled LangGraph workflow
