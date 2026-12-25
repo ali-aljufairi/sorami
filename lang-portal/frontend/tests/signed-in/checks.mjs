@@ -599,7 +599,10 @@ async function conversationRuby(page) {
   }
 }
 
-test("offline signed-in components", async (t) => {
+// Scenarios share no server or state, so several can use the browser at once.
+const concurrency = Math.max(1, Number.parseInt(process.env.SIGNED_IN_CONCURRENCY ?? "1", 10) || 1)
+
+test("offline signed-in components", { concurrency }, async (t) => {
   const assets = await buildAssets()
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH })
   t.after(() => browser.close())
@@ -996,6 +999,7 @@ test("offline signed-in components", async (t) => {
     ["paid vocabulary and unavailable groups", { plan: "basic" }, vocabulary],
     ["settings validation, drafts and saves", {}, settings],
   ]
+  const scenarios = []
   for (const [width, height] of [
     [1366, 850],
     [390, 844],
@@ -1012,7 +1016,7 @@ test("offline signed-in components", async (t) => {
         ].includes(title)
       )
         continue
-      await t.test(width + "px " + title, async (t) => {
+      const scenarioTest = t.test(width + "px " + title, async (t) => {
         const issues = []
         const page = await browser.newPage({
           viewport: { width, height },
@@ -1033,6 +1037,8 @@ test("offline signed-in components", async (t) => {
         await check(page, learner)
         assert.deepEqual(issues, [])
       })
+      scenarios.push(scenarioTest)
     }
   }
+  await Promise.all(scenarios)
 })
