@@ -4,7 +4,7 @@ The [Next.js client and server routes](frontend) call the [Go API](internal/serv
 
 ## Development
 
-Use Go 1.24 or later, Node 24, pnpm 10.19, Just and Docker. Run these commands in this directory for a new local database with a configured Japanese seed bundle.
+Use Go 1.25 or later, Node 24, pnpm 10.19, Just and Docker. Run these commands in this directory for a new local database with a configured Japanese seed bundle.
 
 ```sh
 just docker-up
