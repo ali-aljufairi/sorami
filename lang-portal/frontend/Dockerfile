@@ -58,6 +58,17 @@ RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,required=false \
     fi; \
     pnpm run build:k8s
 
+# Watt serves .next with next start, so the build cache, the unused standalone copy,
+# tests and browser sourcemaps stay out of the runtime image.
+FROM builder AS release
+RUN set -eu; \
+    rm -rf .next/cache .next/standalone tests; \
+    find .next/static -type f -name "*.map" -delete; \
+    if find .next/static -type f -name "*.map" | grep -q .; then \
+      echo "ERROR: sourcemap files still present in .next/static"; \
+      exit 1; \
+    fi
+
 FROM base AS runner
 
 ARG POSTHOG_PROXY_PATH=
@@ -70,24 +81,7 @@ ENV POSTHOG_PROXY_PATH=$POSTHOG_PROXY_PATH
 ENV POSTHOG_PROXY_TARGET=$POSTHOG_PROXY_TARGET
 ENV POSTHOG_PROXY_ASSETS_HOST=$POSTHOG_PROXY_ASSETS_HOST
 
-COPY --from=builder $APP_HOME ./
-
-RUN mkdir -p .next/standalone/.next && \
-    mkdir -p .next/standalone && \
-    cp -r .next/static .next/standalone/.next/ && \
-    cp -r public .next/standalone/
-
-RUN set -eu; \
-    for dir in .next/static .next/standalone/.next/static; do \
-      if [ -d "$dir" ]; then \
-        find "$dir" -type f -name "*.map" -delete; \
-        if find "$dir" -type f -name "*.map" | grep -q .; then \
-          echo "ERROR: sourcemap files still present in $dir"; \
-          find "$dir" -type f -name "*.map"; \
-          exit 1; \
-        fi; \
-      fi; \
-    done
+COPY --from=release $APP_HOME ./
 
 EXPOSE 3000
 
