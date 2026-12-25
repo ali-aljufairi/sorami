@@ -63,3 +63,5 @@ jobs:
           context: ./agent
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha,scope=agent
+          cache-to: type=gha,scope=agent,mode=max
