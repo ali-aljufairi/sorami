@@ -20,7 +20,7 @@ The opt-in Clerk suite runs in Chromium. Set `PLAYWRIGHT_ALL_BROWSERS=1` to add 
 
 ## Repeat the checks
 
-Use a clean copy without private environment files. Install Node 24.24.0, pnpm 10.19.0, Go 1.24 or later with cgo, Docker and uv. Install dependencies and browser binaries before running the offline tests. In lang-portal/frontend run the following commands. The Clerk identifiers below refer to a fictitious .example domain. Never release this test build.
+Use a clean copy without private environment files. Install Node 24.24.0, pnpm 10.19.0, Go 1.25 or later with cgo, Docker and uv. Install dependencies and browser binaries before running the offline tests. In lang-portal/frontend run the following commands. The Clerk identifiers below refer to a fictitious .example domain. Never release this test build.
 
 ```sh
 pnpm install --frozen-lockfile --strict-peer-dependencies
