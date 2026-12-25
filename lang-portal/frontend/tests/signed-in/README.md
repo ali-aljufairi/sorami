@@ -6,7 +6,7 @@ From the frontend directory, run this with the project's development dependencie
 node --test tests/signed-in/checks.mjs
 ```
 
-To use an existing browser binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its absolute path before running the command. The checks use Node's test runner independently of the Clerk setup in the Playwright application suite.
+To use an existing browser binary, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its absolute path before running the command. Set `SIGNED_IN_CONCURRENCY` to run several scenarios at once in the shared browser. The pull request workflow uses 3 on its four-core runner. To run only the scenarios a change touches, add `--test-name-pattern="settings"`. The checks use Node's test runner independently of the Clerk setup in the Playwright application suite.
 
 The bundle uses the actual client layout, pages, guided tour, public lessons, onboarding form, subscription gate, query hooks, practice logic, stores, font, CSS modules and Tailwind styles. Test adapters cover Clerk, Next navigation and request headers, image handling, the API transport and telemetry. The harness uses Sentry’s locked Webpack dependency and the project’s pinned axe-core package.
 
