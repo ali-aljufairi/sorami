@@ -149,6 +149,8 @@ jobs:
                 resource: deployment/lang-portal-api
 
             - name: Update API deployment
+              env:
+                  DEPLOY_ONLY: ${{ inputs.deploy_only }}
               run: |
                   API_IMAGE="${{ env.REGISTRY }}/${{ env.OWNER }}/lang-portal-api:${{ env.IMAGE_TAG }}"
 
@@ -158,8 +160,10 @@ jobs:
                     lang-portal-api=$API_IMAGE \
                     -n sorami
 
-                  echo "Forcing rollout restart for API deployment..."
-                  kubectl rollout restart deployment/lang-portal-api -n sorami
+                  # A commit tag already changes the pod template. Only the reused latest tag needs a restart.
+                  if [[ "$DEPLOY_ONLY" == "true" ]]; then
+                    kubectl rollout restart deployment/lang-portal-api -n sorami
+                  fi
 
             - name: Wait for API rollout
               run: |

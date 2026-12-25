@@ -132,6 +132,10 @@ jobs:
           kubeconfig-base64: ${{ secrets.KUBECONFIG }}
           resource: deployment/lang-portal-frontend
 
+      # Pause so the key, image and pull-policy changes start one rollout, not three.
+      - name: Pause Frontend rollouts
+        run: kubectl rollout pause deployment/lang-portal-frontend -n sorami
+
       - name: Configure the frontend illustration key when supplied
         env:
           OPENAI_API_KEY: ${{ secrets.SORAMI_OPENAI_API_KEY }}
@@ -149,7 +153,10 @@ jobs:
             --containers=lang-portal-frontend --from=secret/sorami-frontend-openai --keys=OPENAI_API_KEY
 
       - name: Update Frontend deployment
+        env:
+          DEPLOY_ONLY: ${{ inputs.deploy_only }}
         run: |
+          set -euo pipefail
           FRONTEND_IMAGE="${{ env.REGISTRY }}/${{ env.OWNER }}/lang-portal-frontend:${{ env.IMAGE_TAG }}"
 
           echo "Deploying Frontend image: $FRONTEND_IMAGE"
@@ -162,16 +169,20 @@ jobs:
             lang-portal-frontend=$FRONTEND_IMAGE \
             -n sorami
 
-          kubectl annotate deployment/lang-portal-frontend \
-            deployment.kubernetes.io/revision-time="$(date +%s)" \
-            -n sorami --overwrite || true
-
-          echo "Forcing rollout restart for Frontend deployment (single-node-safe rolling update)..."
-          kubectl rollout restart deployment/lang-portal-frontend -n sorami
-
           kubectl patch deployment lang-portal-frontend -n sorami \
             --type='json' \
             -p='[{"op": "replace", "path": "/spec/template/spec/containers/0/imagePullPolicy", "value": "Always"}]' || true
+
+          kubectl rollout resume deployment/lang-portal-frontend -n sorami
+
+          # A commit tag already changes the pod template. Only the reused latest tag needs a restart.
+          if [[ "$DEPLOY_ONLY" == "true" ]]; then
+            kubectl rollout restart deployment/lang-portal-frontend -n sorami
+          fi
+
+      - name: Resume Frontend rollouts
+        if: always()
+        run: kubectl rollout resume deployment/lang-portal-frontend -n sorami 2>/dev/null || true
 
       - name: Wait for Frontend rollout
         run: |
