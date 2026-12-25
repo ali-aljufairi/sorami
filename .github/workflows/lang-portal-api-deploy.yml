@@ -34,6 +34,7 @@ env:
 jobs:
     build-and-push-api:
         runs-on: ubuntu-latest
+        timeout-minutes: 15
         if: ${{ github.event.inputs.deploy_only != 'true' }}
         permissions:
             contents: read
@@ -116,6 +117,11 @@ jobs:
 
     deploy-api:
         runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # Roll out one image at a time. Builds and migrations stay per push.
+        concurrency:
+            group: deploy-lang-portal-api
+            cancel-in-progress: false
         needs: [build-and-push-api, migrate]
         if: >-
             always() && !cancelled() && !inputs.build_only && github.ref == 'refs/heads/main' &&
