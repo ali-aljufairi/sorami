@@ -29,6 +29,8 @@ api.add_middleware(
     allow_headers=["*"],
 )
 
+# Handlers that call OCR, Groq or the Go API are plain functions, so FastAPI runs them
+# in its thread pool and one slow request does not hold up the others.
 japanese_app = JapaneseApp()
 
 
@@ -81,14 +83,13 @@ def _extract_bearer_token(authorization: str | None) -> str | None:
 
 
 def _build_random_sentence_response(token: str | None) -> RandomSentenceResponse:
-    japanese, _, _, _ = japanese_app.get_random_word(token)
-    japanese_app.generate_sentence(japanese_app.current_word)
-    sentence = japanese_app.current_sentence_data
+    word = japanese_app.fetch_random_word(token)
+    sentence = japanese_app.build_sentence(word)
     return RandomSentenceResponse(
         sentence=sentence.sentence,
         english=sentence.english,
         romaji=sentence.romaji,
-        word=japanese,
+        word=word["japanese"],
     )
 
 
@@ -111,7 +112,7 @@ async def root():
 
 
 @api.get("/api/writing/random-sentence", response_model=RandomSentenceResponse)
-async def get_random_sentence(
+def get_random_sentence(
     claims: Claims,
     authorization: str | None = Header(None),
 ):
@@ -120,7 +121,7 @@ async def get_random_sentence(
 
 
 @api.get("/api/writing/random-word-sentence", response_model=RandomSentenceResponse)
-async def get_random_word_sentence(
+def get_random_word_sentence(
     claims: Claims,
     authorization: str | None = Header(None),
 ):
@@ -129,7 +130,7 @@ async def get_random_word_sentence(
 
 
 @api.post("/api/writing/feedback-word", response_model=FeedbackResponse)
-async def get_word_feedback(
+def get_word_feedback(
     submission: ImageSubmission,
     claims: Claims,
     authorization: str | None = Header(None),
@@ -155,7 +156,7 @@ async def get_word_feedback(
 
 
 @api.post("/api/writing/feedback-sentence", response_model=FeedbackResponse)
-async def get_sentence_feedback(
+def get_sentence_feedback(
     submission: ImageSubmission,
     claims: Claims,
     authorization: str | None = Header(None),
@@ -181,7 +182,7 @@ async def get_sentence_feedback(
 
 
 @api.get("/api/writing/kanji/random", response_model=KanjiResponse)
-async def get_random_kanji_for_practice(
+def get_random_kanji_for_practice(
     claims: Claims,
     authorization: str | None = Header(None),
 ):
@@ -239,7 +240,7 @@ class KanjiImageSubmission(BaseModel):
 
 
 @api.post("/api/writing/kanji/feedback", response_model=KanjiFeedback)
-async def get_kanji_feedback(
+def get_kanji_feedback(
     submission: KanjiImageSubmission,
     claims: Claims,
     authorization: str | None = Header(None),
