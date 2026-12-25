@@ -21,6 +21,10 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: writing-practice-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   REGISTRY: ghcr.io
   OWNER: ${{ github.repository_owner }}
@@ -29,6 +33,7 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: ${{ github.event.inputs.deploy_only != 'true' }}
     permissions:
       contents: read
@@ -71,6 +76,7 @@ jobs:
 
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [build-and-push]
     if: always() && !cancelled() && !inputs.build_only && (needs.build-and-push.result == 'success' || github.event.inputs.deploy_only == 'true') && github.ref == 'refs/heads/main'
     permissions:
