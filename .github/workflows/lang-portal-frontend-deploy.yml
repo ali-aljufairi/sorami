@@ -74,8 +74,10 @@ jobs:
           push: true
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # The registry cache keeps the 2 GB dependency layer out of the 10 GB Actions cache
+          # and uploads only layers that changed.
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/lang-portal-frontend:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.OWNER }}/lang-portal-frontend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
           secrets: |
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
           build-args: |
