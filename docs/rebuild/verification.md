@@ -2,6 +2,22 @@
 
 The [baseline](feature-parity.md) comes from main at `6f0b5f4`. The [pull request workflow](../../.github/workflows/verify-sorami.yml) runs the offline checks without access to production credentials.
 
+## Check a change while you work
+
+Run only the checks for the code you changed. The pull request workflow runs the full suites. Pass the Go packages you touched to the portal runner. Local runs reuse Go's test cache, and CI runs every test again.
+
+```sh
+bash scripts/test-portal.sh ./internal/handlers/quiz/... ./internal/repositories/...
+```
+
+In lang-portal/frontend, run the signed-in scenarios a change affects and use several workers. Run the production build and `tsc` once, before you push. Developers and agents in separate worktrees can share one pnpm store instead of copying `node_modules`.
+
+```sh
+SIGNED_IN_CONCURRENCY=3 node --test --test-name-pattern="settings|vocabulary" tests/signed-in/checks.mjs
+```
+
+The opt-in Clerk suite runs in Chromium. Set `PLAYWRIGHT_ALL_BROWSERS=1` to add Firefox, WebKit and the phone profiles.
+
 ## Repeat the checks
 
 Use a clean copy without private environment files. Install Node 24.24.0, pnpm 10.19.0, Go 1.24 or later with cgo, Docker and uv. Install dependencies and browser binaries before running the offline tests. In lang-portal/frontend run the following commands. The Clerk identifiers below refer to a fictitious .example domain. Never release this test build.

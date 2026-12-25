@@ -22,30 +22,17 @@ export default defineConfig({
     trace: "on-first-retry",
   },
 
+  // Chromium by default. Set PLAYWRIGHT_ALL_BROWSERS=1 to add Firefox, WebKit and phones.
   projects: [
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-    },
-
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
-    },
-
-    {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"] },
-    },
-
-    {
-      name: "Mobile Chrome",
-      use: { ...devices["Pixel 5"] },
-    },
-    {
-      name: "Mobile Safari",
-      use: { ...devices["iPhone 12"] },
-    },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.PLAYWRIGHT_ALL_BROWSERS
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+          { name: "Mobile Chrome", use: { ...devices["Pixel 5"] } },
+          { name: "Mobile Safari", use: { ...devices["iPhone 12"] } },
+        ]
+      : []),
   ],
 
   webServer: {

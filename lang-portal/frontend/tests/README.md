@@ -7,12 +7,11 @@ For the offline suite, see [verification and release notes](../../../docs/rebuil
 The separate `pnpm test` command runs [auth.spec.ts](auth.spec.ts). It launches a development server at localhost on port 3000 and uses Clerk’s testing token. Use a development instance only. Set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` for that instance in the private .env.test file and keep the same instance configured for the site. Stop unrelated servers on that port first.
 
 ```sh
-pnpm exec playwright install
-pnpm test --project=chromium
+pnpm exec playwright install chromium
 pnpm test
 ```
 
-The browser projects cover the signed-out redirect, preserving a return link during signup, Clerk widget rendering, health and phone layout.
+`pnpm test` runs in Chromium. To add Firefox, WebKit and the phone profiles, install those browsers and set `PLAYWRIGHT_ALL_BROWSERS=1`. The browser projects cover the signed-out redirect, preserving a return link during signup, Clerk widget rendering, health and phone layout.
 
 ## Signed-in learner
 
