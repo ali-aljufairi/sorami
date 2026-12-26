@@ -43,7 +43,38 @@ async function open(page) {
   assert.deepEqual(await posts(page), [])
 }
 
+async function setAutoAdvance(page, enabled) {
+  await visit(page, "/settings/practice")
+  const toggle = page.getByRole("switch", { name: "Move on after a correct answer" })
+  await expect(toggle).toBeChecked()
+  if (!enabled) await toggle.click()
+  await expect(toggle).toBeChecked({ checked: enabled })
+}
+
+async function advance(page) {
+  await open(page)
+  await button(page, "Start quiz").click()
+  const heading = (index) => page.getByRole("heading", { name: questions[index].question })
+  const pick = (choice) =>
+    page
+      .locator("main ol button")
+      .nth(choice - 1)
+      .click()
+  await expect(heading(0)).toBeVisible()
+  await pick(2)
+  await expect(page.getByText("Correct!")).toBeVisible()
+  await expect(heading(1)).toBeFocused()
+  await pick(4)
+  await page.waitForTimeout(1500)
+  await expect(heading(1)).toBeVisible()
+  await button(page, "Next question").click()
+  await pick(3)
+  await page.waitForTimeout(1500)
+  await expect(button(page, "See score")).toBeVisible()
+}
+
 async function play(page) {
+  await setAutoAdvance(page, false)
   await open(page)
   await inspect(page)
   const start = button(page, "Start quiz")
@@ -113,6 +144,7 @@ export const quizCases = [
     { plan: "basic", quizzes: [quiz, quiz] },
     play,
   ],
+  ["a correct answer moves on and a missed or final answer waits", { quizzes: [quiz] }, advance],
   ["generated quiz request failure and retry", { quizzes: [{ error: "Generator offline" }, quiz] }, recover],
   ["generated quiz missing data and retry", { quizzes: [{}, quiz] }, recover],
   ["generated quiz invalid answer key and retry", { quizzes: [invalid, quiz] }, recover],

@@ -7,6 +7,13 @@ type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] }
 function remarkLineBreaks() {
   return function convert(node: MarkdownNode) {
     if (!node.children) return
+    node.children = node.children.flatMap((child) =>
+      child.type === "text" && child.value?.includes("\n")
+        ? child.value
+            .split("\n")
+            .flatMap((value, index) => [...(index ? [{ type: "break" }] : []), { type: "text", value }])
+        : [child],
+    )
     for (const [index, child] of node.children.entries()) {
       if (child.type === "html" && /^<br\s*\/?>$/i.test(child.value?.trim() ?? "")) {
         node.children[index] = { type: "break" }
@@ -112,7 +119,7 @@ const components: Partial<Components> = {
   },
   blockquote: ({ node: _node, children, ...props }) => {
     return (
-      <blockquote className="border-l-4 border-muted pl-4 italic my-4" {...props}>
+      <blockquote className="my-4 pl-4 text-muted-foreground" {...props}>
         {children}
       </blockquote>
     )

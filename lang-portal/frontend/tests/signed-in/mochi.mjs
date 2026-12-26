@@ -108,7 +108,7 @@ async function retryWardrobe(page) {
   await expect(wardrobe(page).getByRole("alert")).toContainText("Couldn’t load your wardrobe")
   await expect(save(page)).toHaveCount(0)
   await button(wardrobe(page), "Try again").click()
-  await expect(wardrobe(page)).toContainText("Everything unlocked!")
+  await expect(wardrobe(page)).toContainText("100 points")
   await button(wardrobe(page), "Crown").click()
   await expect(save(page)).toBeEnabled()
   await button(wardrobe(page), "Back to chat").click()

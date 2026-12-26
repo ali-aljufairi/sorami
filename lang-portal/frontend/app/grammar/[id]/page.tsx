@@ -7,7 +7,7 @@ export const metadata = { title: "Grammar point", robots: { index: false } }
 
 export default function GrammarDetailPage() {
   return (
-    <SubscriptionGate feature="Grammar Browser">
+    <SubscriptionGate feature="Grammar">
       <Suspense fallback={<LibraryLoading label="Loading grammar point…" />}>
         <GrammarDetail />
       </Suspense>

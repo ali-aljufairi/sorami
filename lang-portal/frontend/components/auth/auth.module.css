@@ -42,7 +42,7 @@
   width: 1.28em;
   height: 1.28em;
   padding: 0.09em;
-  border-radius: 3px;
+  border-radius: var(--radius);
   background: var(--paper);
 }
 
@@ -114,7 +114,6 @@
 .modes a[aria-current] {
   border-color: var(--primary);
   color: var(--primary);
-  font-weight: 690;
 }
 
 .links,

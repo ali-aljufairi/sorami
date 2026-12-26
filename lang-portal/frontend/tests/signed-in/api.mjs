@@ -1,4 +1,5 @@
 import { library } from "./library-api.mjs"
+import { levelTests } from "./level-test-api.mjs"
 export { ApiError } from "../../lib/api-client.ts"
 
 const { firstVisit, due = 3, failStats, failSave, failGoal, failPreferences, name = "Aki" } = window.scenario
@@ -24,6 +25,7 @@ const history = firstVisit
       created_at: date,
     }))
 const shelf = library(user, date)
+const levelTest = levelTests(window.scenario.levelTest)
 const alternate = {
   user: { id: 99, display_name: "Ren", favorite_group_id: null },
   settings: {
@@ -84,6 +86,15 @@ const api = {
     if (path === "/api/langportal/subscription/usage") return { plan: "pro", session_count: 0 }
     calls.push({ method: "get", path })
     const { pathname } = new URL(path, location.href)
+    if (pathname.startsWith("/api/langportal/chat/sessions")) {
+      if (window.scenario.failChats) throw Error("Lost connection")
+      const chats = window.scenario.userId === "alternate" ? [] : (window.scenario.chats ?? [])
+      const id = decodeURIComponent(pathname.split("/")[5] ?? "")
+      if (!id) return chats
+      const chat = chats.find((row) => row.session_id === id)
+      if (!chat) throw Object.assign(Error("Chat session not found"), { status: 404 })
+      return chat
+    }
     if (pathname.startsWith("/api/langportal/clips/")) {
       if (pathname.endsWith("/library")) {
         const pending =
@@ -118,6 +129,8 @@ const api = {
               ? []
               : [{ id: 7, name: "Study room", clips: 2, cloud_transcription: cloudTranscription }],
         }
+      if (pathname.endsWith("/shows"))
+        return { shows: window.scenario.userId === "alternate" ? [] : (window.scenario.shows ?? []) }
       if (pathname.endsWith("/moments")) return { moments: [] }
       if (pathname.endsWith("/22/playback")) return { url: "/lessons/hiragana-0.mp3" }
     }
@@ -185,13 +198,19 @@ const api = {
       case "/api/flashcards/courses/1/units":
         return window.scenario.courseUnits
     }
-    return shelf("get", path) ?? unexpected(path)
+    return levelTest("get", path) ?? shelf("get", path) ?? unexpected(path)
   },
   async put(path, patch) {
     calls.push({ method: "put", path, patch })
     if (path === "/api/langportal/clips/transcripts/22") {
       transcriptChecked = true
       return { saved: true }
+    }
+    if (path === "/api/langportal/clips/22/hidden") return { hidden: true }
+    if (path.startsWith("/api/langportal/clips/shows/7/")) {
+      const show = window.scenario.shows.find((row) => path.endsWith("/" + row.id))
+      Object.assign(show, patch)
+      return patch
     }
     if (path === "/api/langportal/clips/links/7/transcription") {
       cloudTranscription = true
@@ -239,6 +258,8 @@ const api = {
       return currentPlan()
     }
     calls.push({ method: "post", path, body })
+    const levelTestState = levelTest("post", path, body)
+    if (levelTestState) return levelTestState
     if (path === "/api/langportal/furigana")
       return {
         lines: body.lines.map((line) =>
@@ -268,6 +289,7 @@ const api = {
             ],
           }
     }
+    if (path === "/api/youtube-clips") return { made: 4, next_start_ms: body.start_ms + 300000 }
     if (path === "/api/langportal/clips/moments") return { moment: { id: 99, ...body } }
     if (path === "/api/langportal/clips/start") {
       if (body.question_type === "familiar" && window.scenario.noPracticedWords) return { questions: [] }

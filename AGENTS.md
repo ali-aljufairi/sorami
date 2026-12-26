@@ -7,7 +7,7 @@ Sorami is a Japanese study platform for first-time learners and people preparing
 - Use Next.js App Router and TanStack Query in lang-portal/frontend. The signed-in shell scopes its query cache to the active Clerk user. Scope any other personal caches or drafts too.
 - Go in lang-portal owns learner data, grading, subscription policy, review scheduling and PostgreSQL. Inspect the schema and current callers before changing contracts. Verify ownership with two learners.
 - The agent service builds study plans with LangGraph. The writing-practice service handles Japanese handwriting and OCR. Their separately deployed auth modules share an offline contract test.
-- The Next proxy forwards verified Clerk tokens to configured service origins. Keep secrets and provider calls server-side. OpenAI handles Ask Mochi and speech illustrations. Groq handles the seven-mode Chat tutor, speech transcription and analysis. Handwriting OCR and voice conversations have separate integrations.
+- The Next proxy forwards verified Clerk tokens to configured service origins. Keep secrets and provider calls server-side. GPT-6 Luna on OpenAI handles every text feature. OpenAI also makes speech illustrations. Groq handles speech transcription and Gemini finds spoken lines in YouTube videos. Handwriting OCR and voice conversations have separate integrations.
 
 ## Authentication and persistence
 

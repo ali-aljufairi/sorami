@@ -1,0 +1,79 @@
+{
+  "expo": {
+    "name": "Sorami",
+    "slug": "sorami",
+    "scheme": "sorami",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "org.aljufairi.sorami",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "Sorami records your voice when you practice speaking Japanese."
+      }
+    },
+    "android": {
+      "package": "org.aljufairi.sorami",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": ["android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS"],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-asset",
+      "expo-image",
+      "expo-video",
+      "expo-web-browser",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Sorami records your voice when you practice speaking Japanese."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#70caff",
+          "dark": {
+            "backgroundColor": "#161819"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0966e7"
+        }
+      ],
+      "./plugins/personal-team",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    }
+  }
+}

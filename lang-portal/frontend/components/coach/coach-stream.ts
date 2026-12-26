@@ -6,8 +6,9 @@ export async function* askCoach(
   messages: CoachMessage[],
   context: CoachContext,
   signal: AbortSignal,
+  request: typeof fetch = fetch,
 ): AsyncGenerator<Reply> {
-  const response = await fetch("/api/coach", {
+  const response = await request("/api/coach", {
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",

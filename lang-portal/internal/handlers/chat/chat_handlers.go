@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"errors"
 	"fmt"
 	"lang-portal/internal/database/models"
 	"time"
@@ -112,7 +113,7 @@ func (h *ChatHandler) GetChatHistory(c *fiber.Ctx) error {
 
 	var sessions []models.ChatSession
 	if err := h.db.Where("user_id = ?", userID).
-		Order("started_at DESC").
+		Order("updated_at DESC, id DESC").
 		Limit(50).
 		Find(&sessions).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -121,6 +122,30 @@ func (h *ChatHandler) GetChatHistory(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(sessions)
+}
+
+func (h *ChatHandler) GetChatSession(c *fiber.Ctx) error {
+	userID, err := h.getUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "User not authenticated",
+		})
+	}
+
+	var session models.ChatSession
+	err = h.db.Where("session_id = ? AND user_id = ?", c.Params("id"), userID).First(&session).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": "Chat session not found",
+		})
+	}
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "Failed to retrieve chat session",
+		})
+	}
+
+	return c.JSON(session)
 }
 
 func (h *ChatHandler) SaveSkillAssessment(c *fiber.Ctx) error {

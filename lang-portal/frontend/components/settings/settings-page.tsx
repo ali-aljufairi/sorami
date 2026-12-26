@@ -4,6 +4,7 @@ import { useUser } from "@clerk/nextjs"
 import dynamic from "next/dynamic"
 import { LearnerMochi } from "@/components/coach/mochi-rewards"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useState } from "react"
 import { useLessonTopic } from "@/components/coach/lesson-context"
 import { coachPage } from "@/lib/coach"
@@ -24,13 +25,15 @@ const tabs = [
   { id: "billing", label: "Billing" },
 ]
 
-function initialTab(section?: string) {
+const activities = ["words", "kanji", "grammar", "reading", "word-builder"]
+
+function sectionTab(section?: string) {
   if (section === "user-settings") return "learning"
-  if (section && ["words", "kanji", "grammar", "reading", "word-builder"].includes(section)) return "practice"
+  if (section && activities.includes(section)) return "practice"
   return tabs.find((tab) => tab.id === section)?.id ?? "account"
 }
 
-export function SettingsPage({ section }: { section?: string }) {
+export function SettingsPage() {
   const { user, isLoaded } = useUser()
 
   return (
@@ -46,7 +49,7 @@ export function SettingsPage({ section }: { section?: string }) {
           Loading your account…
         </p>
       ) : user ? (
-        <SettingsTabs key={`${user.id}:${section}`} section={section} />
+        <SettingsTabs key={user.id} />
       ) : (
         <Link className="text-link" href="/sign-in?redirect_url=%2Fsettings">
           Sign in to manage your settings
@@ -56,17 +59,21 @@ export function SettingsPage({ section }: { section?: string }) {
   )
 }
 
-function SettingsTabs({ section }: { section?: string }) {
-  const [activeTab, setActiveTab] = useState(() => initialTab(section))
+function SettingsTabs() {
+  const section = usePathname().split("/")[2]
+  const activeTab = sectionTab(section)
   useLessonTopic(undefined, coachPage("/settings/" + activeTab))
   const [visited, setVisited] = useState(() => new Set([activeTab]))
-  function changeTab(tab: string) {
-    setActiveTab(tab)
-    setVisited((previous) => new Set(previous).add(tab))
-  }
+  if (!visited.has(activeTab)) setVisited(new Set(visited).add(activeTab))
+  const [activity, setActivity] = useState(section)
+  if (section !== activity && activities.includes(section)) setActivity(section)
 
   return (
-    <Tabs value={activeTab} onValueChange={changeTab} activationMode="manual">
+    <Tabs
+      value={activeTab}
+      onValueChange={(tab) => window.history.replaceState(null, "", "/settings/" + tab)}
+      activationMode="manual"
+    >
       <TabsList className={styles.tabs} aria-label="Settings">
         {tabs.map(({ id, label }) => (
           <TabsTrigger className={styles.tab} key={id} value={id}>
@@ -81,7 +88,7 @@ function SettingsTabs({ section }: { section?: string }) {
         {visited.has("learning") && <UserSettingsTab />}
       </TabsContent>
       <TabsContent value="practice" forceMount hidden={activeTab !== "practice"} className={styles.panel}>
-        {visited.has("practice") && <PracticeSettings initialActivity={section} />}
+        {visited.has("practice") && <PracticeSettings key={activity} initialActivity={activity} />}
       </TabsContent>
       <TabsContent value="billing" className={styles.panel}>
         <BillingTab />

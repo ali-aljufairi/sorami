@@ -60,7 +60,6 @@ export default function Onboarding({ course, completed }: { course?: string; com
     <div className={"wrap " + styles.setup}>
       <div className={styles.welcome}>
         <h1>Make a plan with Mochi.</h1>
-        <p>Choose a starting point and how many cards you’d like to review each day.</p>
         <LearnerMochi pose="think" width={330} height={294} alt="" />
       </div>
       <div>
@@ -94,6 +93,9 @@ export default function Onboarding({ course, completed }: { course?: string; com
                 </label>
               ))}
             </fieldset>
+            <Link className="text-link inline-flex min-h-11 items-center" href="/study/level-test">
+              Find my level
+            </Link>
             <label className={styles.daily}>
               Daily review target
               <input
@@ -105,11 +107,10 @@ export default function Onboarding({ course, completed }: { course?: string; com
                 value={count}
                 disabled={busy}
                 inputMode="numeric"
-                aria-describedby="goal-range"
+                title="1 to 100 cards a day"
                 onChange={(e) => setTarget(e.target.value)}
               />
             </label>
-            <p id="goal-range">1–100 cards a day. You can change this in Settings.</p>
             {save.isError && <p role="alert">Your goal wasn’t saved. Check your connection and try again.</p>}
             <button className="action" disabled={busy} type="submit">
               {busy ? "Saving…" : finished ? "Save and go to dashboard" : "Save and start lesson"}{" "}

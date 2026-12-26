@@ -1,0 +1,2 @@
+Sorami’s introductory lessons use AI-generated Japanese pronunciation from OpenAI’s Marin voice (gpt-4o-mini-tts).
+Each word or vowel was trimmed, level-matched and encoded as an individual MP3 for local playback.

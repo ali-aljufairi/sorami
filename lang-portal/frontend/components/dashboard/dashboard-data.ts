@@ -62,7 +62,6 @@ export function dailyReviewGoal(target?: number, completed?: number) {
   if (!target) return "Choose your level and daily goal"
   const goal = `${target} ${target === 1 ? "review" : "reviews"}`
   if (completed === undefined) return `${goal} a day`
-  if (completed > target) return `${completed} reviews today · Goal ${target}`
   return `${completed} of ${goal} today`
 }
 
@@ -175,7 +174,7 @@ const activities: Record<string, ActivityLink> = {
   grammar: { title: "Grammar", href: "/study/grammar" },
   reading: { title: "Reading", href: "/study/reading" },
   word_builder: { title: "Word builder", href: "/study/word-builder" },
-  chat: { title: "Chat tutor", href: "/study/chat", sessionType: "chat" },
+  chat: { title: "Chat with Mochi", href: "/study/chat", sessionType: "chat" },
   drawing: { title: "Handwriting", href: "/study/drawing", sessionType: "drawing" },
   speech: { title: "Speech", href: "/study/speech", sessionType: "speech" },
   agent: { title: "Study planner", href: "/study/agent", sessionType: "agent" },
@@ -269,7 +268,7 @@ export function nextStudy({
       href: lesson ? `/learn/${lesson.slug}` : "/learn",
       label: "Try a free lesson",
       message: lesson
-        ? `${lesson.name} · ${lesson.heading}. This lesson won’t change your study history.`
+        ? `${lesson.name}: ${lesson.heading}. This lesson won’t change your study history.`
         : "Learn your first hiragana with Mochi. This lesson won’t change your study history.",
       mood: "hello",
     }

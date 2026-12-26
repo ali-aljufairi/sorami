@@ -12,6 +12,7 @@ export const coachPages = {
   builder: ["Word Builder", "/study/word-builder"],
   flashcards: ["Flashcards", "/study/flashcards"],
   courses: ["Courses", "/study/courses"],
+  levelTest: ["Level test", "/study/level-test"],
   review: ["Spaced review", "/srs-review"],
   reviewWords: ["Vocabulary review", "/srs-review/vocabulary"],
   reviewKanji: ["Kanji review", "/srs-review/kanji"],
@@ -38,7 +39,7 @@ export const coachPages = {
   terms: ["Terms of service", "/terms"],
   business: ["Business information", "/business-info"],
   home: ["Sorami home", "/"],
-  tutor: ["Chat tutor", "/study/chat"],
+  tutor: ["Chat with Mochi", "/study/chat"],
   writing: ["Handwriting", "/study/drawing"],
   speech: ["Speak and describe", "/study/speech"],
   conversation: ["Conversation", "/study/companion-study"],
@@ -63,6 +64,7 @@ export const coachActivities = [
 export type CoachActivity = (typeof coachActivities)[number]
 export type CoachContext = {
   learningSummary?: true
+  conversation?: true
   page: CoachPage
   topic?: string
   navigation?: "dock" | "sidebar" | "rail"
@@ -70,12 +72,39 @@ export type CoachContext = {
   recent?: CoachActivity[]
 }
 export type CoachMessage = { role: "user" | "assistant"; content: string }
+export type CoachTurn = {
+  question: string
+  context: CoachContext
+  answer: string
+  links: CoachLink[]
+  status?: string
+  error?: string
+  needsPlan?: boolean
+}
 export type CoachLink = { label: string; href: string }
 export type CoachEvent =
   | { type: "status"; text: string }
   | { type: "delta"; text: string }
   | { type: "done"; links: CoachLink[] }
   | { type: "error"; text: string }
+
+export const questionLimit = 1500
+
+export function coachHistory(turns: CoachTurn[], conversation?: boolean): CoachMessage[] {
+  const answered = turns.filter((turn) => !turn.error && turn.question.trim() && turn.answer.trim())
+  const recent = answered.slice(conversation ? -20 : -5).map((turn) => ({
+    question: turn.question.slice(0, questionLimit),
+    answer: turn.answer.slice(0, conversation ? 12_000 : 4096),
+  }))
+  let size = 0
+  const start = recent.findLastIndex(
+    ({ question, answer }) => (size += question.length + answer.length) > 20_000,
+  )
+  return recent.slice(start + 1).flatMap<CoachMessage>(({ question, answer }) => [
+    { role: "user", content: question },
+    { role: "assistant", content: answer },
+  ])
+}
 
 export function coachPageLabel(page: CoachPage) {
   return coachPages[page][0]

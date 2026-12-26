@@ -6,7 +6,6 @@ export const metadata = {
   alternates: { canonical: null },
 }
 
-export default async function Page({ params }: { params: Promise<{ rest?: string[] }> }) {
-  const { rest } = await params
-  return <SettingsPage section={rest?.[0]} />
+export default function Page() {
+  return <SettingsPage />
 }

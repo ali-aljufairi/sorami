@@ -10,7 +10,6 @@ from dotenv import load_dotenv
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 from google.cloud import vision
-from groq import Groq, GroqError
 from messages import (
     GRADING_SYSTEM_MESSAGE,
     GRADING_USER_TEMPLATE,
@@ -20,6 +19,7 @@ from messages import (
     TRANSLATION_USER_TEMPLATE,
 )
 from models import Sentence
+from openai import OpenAI, OpenAIError
 from PIL import Image, ImageOps
 from sentence_data import PRICKLING_SENTENCE
 
@@ -266,12 +266,11 @@ def score_kanji_attempt(
 
 class JapaneseApp:
     def __init__(self):
-        self.client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+        self.client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY") or "missing")
         self.api_base_url = os.environ.get(
             "API_BASE_URL", os.environ.get("GO_BACKEND_URL", "http://localhost:8080")
         ).rstrip("/")
-        self.llm_model = os.environ.get("LLM_MODEL", "openai/gpt-oss-20b")
-        self.llm_temperature = float(os.environ.get("LLM_TEMPERATURE", "0.3"))
+        self.llm_model = os.environ.get("LLM_MODEL", "gpt-6-luna")
         self.llm_max_tokens = int(os.environ.get("LLM_MAX_TOKENS", "1536"))
         self.kanji_ocr_v2_enabled = parse_bool_env(
             os.environ.get("KANJI_OCR_V2_ENABLED"),
@@ -476,15 +475,10 @@ class JapaneseApp:
         )
 
     def _complete(self, system: str, prompt: str, *, json_mode: bool = False) -> str:
-        """Return only a complete final answer from Groq."""
+        """Return only a complete final answer."""
         options: dict[str, Any] = {}
         if json_mode:
             options["response_format"] = {"type": "json_object"}
-        if self.llm_model in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}:
-            options["extra_body"] = {
-                "reasoning_effort": "low",
-                "include_reasoning": False,
-            }
 
         try:
             response = self.client.chat.completions.create(
@@ -493,13 +487,14 @@ class JapaneseApp:
                     {"role": "system", "content": system},
                     {"role": "user", "content": prompt},
                 ],
-                temperature=self.llm_temperature,
+                reasoning_effort="low",
+                store=False,
                 max_completion_tokens=self.llm_max_tokens,
                 **options,
             )
             choice = response.choices[0]
             content = (choice.message.content or "").strip()
-        except (GroqError, ValueError, TypeError, AttributeError, IndexError):
+        except (OpenAIError, ValueError, TypeError, AttributeError, IndexError):
             raise ValueError("Writing feedback unavailable.") from None
 
         if choice.finish_reason != "stop" or not content:
@@ -537,7 +532,7 @@ class JapaneseApp:
         return self.current_sentence_data.sentence
 
     def build_sentence(self, word) -> Sentence:
-        """Generate a sentence using Groq API with JSON mode, without storing it."""
+        """Generate a sentence with JSON mode, without storing it."""
         japanese = word.get("japanese")
         if isinstance(japanese, str) and japanese.strip() in {"ちくちく", "ちくちくと"}:
             return PRICKLING_SENTENCE
@@ -631,7 +626,7 @@ Make sure all fields are filled with appropriate values. If there are no kanji c
             )
 
     def grade_sentence_submission(self, image):
-        """Process a sentence submission and grade it using OCR and Groq."""
+        """Process a sentence submission and grade it using OCR and Luna."""
         try:
             logger.info("Performing OCR with Google Vision API")
             transcription = self.ocr_image(image)

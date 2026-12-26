@@ -249,14 +249,18 @@ export async function stablePracticeChecks(t, browser, assets) {
                 assertStable(before, await layout(prompt, choices, actionAfter, progress))
                 assert.deepEqual(await scroll(), scrollBefore)
                 if (scenario.name === "vocabulary" && pick === 1) {
-                  await expect(reveal).toContainText("上 · かみ — noun · above")
-                  await expect(reveal).toContainText("You picked 紙 · かみ — paper")
+                  await expect(reveal).toContainText("上 かみ")
+                  await expect(reveal).toContainText("above")
+                  await expect(reveal).toContainText("noun")
+                  await expect(reveal).toContainText("You picked 紙 かみ (paper)")
                   await expect(
                     page.getByRole("status").filter({ hasText: "The answer is above." }),
                   ).toContainText("You picked 紙")
                 }
-                if (scenario.name === "kanji")
-                  await expect(reveal).toContainText("On’yomi reading モク、ボク · Kun’yomi reading き、こ")
+                if (scenario.name === "kanji") {
+                  await expect(reveal).toContainText("On’yomi reading モク、ボク")
+                  await expect(reveal).toContainText("Kun’yomi reading き、こ")
+                }
                 if (scenario.questions) {
                   const feedback = page.getByRole("region", { name: "Answer feedback" })
                   const question = scenario.questions[pick === 1 ? 0 : 1]

@@ -21,6 +21,7 @@ import {
   Undo2,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
+import { useUrlChoice } from "@/hooks/use-url-choice"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   checkDrawing,
@@ -342,7 +343,7 @@ function Worksheet({ prompt, active, loading, refresh }: WorksheetProps) {
         </div>
         {canvas.erase && (
           <p role="status" className="text-sm text-muted-foreground">
-            Eraser on. Choose Draw to switch back to your pen.
+            Eraser on
           </p>
         )}
         <div ref={feedback} className="scroll-mb-4 empty:hidden">
@@ -424,12 +425,17 @@ function PracticeTab({ mode, userId, active }: { mode: WritingMode; userId: stri
 
 export function DrawingStudy() {
   const { isLoaded, userId } = useAuth()
-  const [mode, setMode] = useState("kanji")
+  const [mode, setMode] = useUrlChoice("mode", writingModes)
   if (!isLoaded) return <p role="status">Loading handwriting practice…</p>
   if (!userId) return <p role="alert">Sign in to practice handwriting.</p>
 
   return (
-    <Tabs key={userId} value={mode} onValueChange={setMode} className="mx-auto max-w-5xl border bg-card">
+    <Tabs
+      key={userId}
+      value={mode}
+      onValueChange={(value) => setMode(writingModes.find((name) => name === value) ?? "kanji")}
+      className="mx-auto max-w-5xl"
+    >
       <TabsList aria-label="Writing practice" className="grid grid-cols-3 gap-0">
         {writingModes.map((value) => (
           <TabsTrigger

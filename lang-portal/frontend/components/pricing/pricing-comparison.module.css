@@ -62,6 +62,11 @@
   overflow-wrap: anywhere;
 }
 
+.account p span {
+  margin-left: 0.5rem;
+  color: var(--muted-foreground);
+}
+
 .account button,
 .current {
   display: inline-flex;
@@ -172,9 +177,7 @@ a.current:hover {
 .plan ul {
   display: grid;
   gap: 0.75rem;
-  padding-top: 1.5rem;
   margin-top: 1.5rem;
-  border-top: 1px solid var(--border);
 }
 
 .plan li {

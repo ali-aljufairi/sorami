@@ -5,7 +5,7 @@ import { studyAccess } from "@/lib/server/study-access"
 import type { CoachEvent } from "@/lib/coach"
 
 export const maxDuration = 45
-const reserve = generationLimit()
+const reserve = generationLimit({ learner: 15, everyone: 90, active: 12 })
 
 export async function POST(req: Request) {
   const session = await studyAccess(req)

@@ -133,7 +133,7 @@ test("the daily goal counts completed answers independently of the remaining que
   assert.equal(dailyReviewGoal(15, seven.reviews_completed_today), "7 of 15 reviews today")
   assert.equal(dailyReviewGoal(15, 0), "0 of 15 reviews today")
   assert.equal(dailyReviewGoal(1, 1), "1 of 1 review today")
-  assert.equal(dailyReviewGoal(15, 18), "18 reviews today · Goal 15")
+  assert.equal(dailyReviewGoal(15, 18), "18 of 15 reviews today")
   assert.equal(dailyReviewGoal(15, normalizeStats(stats).reviews_completed_today), "15 reviews a day")
   assert.equal(dailyReviewGoal(undefined, 2), "Choose your level and daily goal")
   for (const invalid of [null, -1, 1.5, "7"]) {

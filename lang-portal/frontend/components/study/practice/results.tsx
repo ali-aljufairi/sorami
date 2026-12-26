@@ -62,7 +62,11 @@ export function Results({ session, result, review, start, reset }: ResultsProps)
               />
               <div className="min-w-0 space-y-2 wrap-anywhere">
                 <p className="text-lg font-semibold">
-                  <ReadingText text={prompt.prompt.join(" · ")} />
+                  {prompt.prompt.map((part, position) => (
+                    <span key={position} className="mr-3">
+                      <ReadingText text={part} />
+                    </span>
+                  ))}
                 </p>
                 {!answer.is_correct && (
                   <p className="text-muted-foreground">

@@ -166,7 +166,7 @@ test("public HTML, canonical links, metadata, audio and private route boundaries
   assert.equal(login.searchParams.get("redirect_url"), "/study/words?course=2&group=3&group=4")
   for (const path of [
     "/api/generate-image",
-    "/api/chat",
+    "/api/coach",
     "/api/langportal/users/me",
     "/api/subscription/cancel",
   ]) {

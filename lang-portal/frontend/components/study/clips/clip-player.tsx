@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useAuth } from "@clerk/nextjs"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useApiClient } from "@/hooks/useApiClient"
 import { createApiService } from "@/services/api"
 import type { ClipMedia } from "@/types/api"
@@ -72,6 +72,32 @@ function JellyfinPlayer({
   )
 }
 
+function HideClip({ id }: { id: number }) {
+  const { userId } = useAuth()
+  const api = createApiService(useApiClient())
+  const cache = useQueryClient()
+  const hide = useMutation({
+    mutationFn: () => api.clips.hide(id),
+    retry: false,
+    onSuccess: () => {
+      for (const list of ["library", "shows"])
+        void cache.invalidateQueries({ queryKey: ["clips", userId, list] })
+      void cache.invalidateQueries({ queryKey: ["dashboard"] })
+    },
+  })
+  if (hide.isSuccess) return <span role="status">Won’t appear again</span>
+  return (
+    <button
+      type="button"
+      className="underline hover:text-primary"
+      disabled={hide.isPending}
+      onClick={() => hide.mutate()}
+    >
+      {hide.isError ? "Couldn’t hide it. Try again" : "Hide this clip"}
+    </button>
+  )
+}
+
 export function ClipPlayer({
   clip,
   autoplay,
@@ -112,9 +138,12 @@ export function ClipPlayer({
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span className="min-w-0 wrap-anywhere">
           <strong className="text-base text-foreground">{clip.series}</strong>{" "}
-          {[clip.episode, clip.title].filter(Boolean).join(" · ")}
+          {[clip.episode, clip.title].filter(Boolean).join(", ")}
         </span>
-        {clip.transcribed && <span>Auto-transcribed</span>}
+        <span className="flex gap-4">
+          {clip.transcribed && <span>Auto-transcribed</span>}
+          {clip.kind === "video" && <HideClip key={clip.clip_id} id={clip.clip_id} />}
+        </span>
       </figcaption>
     </figure>
   )

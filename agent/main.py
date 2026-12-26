@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 def check_api_keys():
     """Check if required API keys are set."""
-    required_keys = ["GROQ_API_KEY"]
+    required_keys = ["OPENAI_API_KEY"]
     missing_keys = [key for key in required_keys if not os.environ.get(key)]
     return missing_keys
 

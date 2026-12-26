@@ -1,21 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { FolderPlus, Loader2, Star } from "lucide-react"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { FolderPlus, Loader2, Plus, Star } from "lucide-react"
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import type { LibraryGroup } from "@/hooks/api/useGroup"
 import { type UnifiedItem, entryTerm } from "@/hooks/api/useVocabularyBrowser"
 import { useVocabularyActions } from "@/hooks/api/useVocabularyActions"
 import { VocabularyCard } from "./vocabulary-card"
 import { GroupChoices } from "./vocabulary-filter-sidebar"
-import { GroupEditor } from "./group-editor"
+import { GroupForm } from "./group-editor"
 import styles from "./library.module.css"
 
 function AssignGroups({
@@ -35,16 +28,26 @@ function AssignGroups({
   )
   const pending = selected.filter((id) => !entry.item.group_ids.includes(id))
   const [failed, setFailed] = useState(false)
+  const [creating, setCreating] = useState(false)
+  if (creating)
+    return (
+      <>
+        <DialogTitle className="pr-8 text-2xl">New group</DialogTitle>
+        <GroupForm
+          groups={groups}
+          onCancel={() => setCreating(false)}
+          onSave={(group) => {
+            setSelected((previous) => [...new Set([...previous, group.id])])
+            setCreating(false)
+          }}
+        />
+      </>
+    )
   return (
     <>
-      <DialogTitle className="pr-8 text-2xl">Add to groups</DialogTitle>
-      <DialogDescription className="wrap-anywhere">
-        Choose groups for{" "}
-        <strong className="text-foreground" lang="ja">
-          {entryTerm(entry)}
-        </strong>
-        .
-      </DialogDescription>
+      <DialogTitle className="pr-8 text-2xl leading-tight wrap-anywhere">
+        Add <span lang="ja">{entryTerm(entry)}</span> to groups
+      </DialogTitle>
       <fieldset className="min-w-0" disabled={add.isPending}>
         <legend className="sr-only">Destination groups</legend>
         <GroupChoices
@@ -60,10 +63,14 @@ function AssignGroups({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <GroupEditor
-          groups={groups}
-          onSave={(group) => setSelected((previous) => [...new Set([...previous, group.id])])}
-        />
+        <button
+          type="button"
+          className={styles.action}
+          disabled={add.isPending}
+          onClick={() => setCreating(true)}
+        >
+          <Plus size={18} aria-hidden /> New group
+        </button>
         <div className={styles.actions}>
           <DialogClose asChild>
             <button type="button" className={styles.action}>
@@ -123,7 +130,8 @@ function GroupPicker({
         </button>
       </DialogTrigger>
       <DialogContent
-        className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-none shadow-none sm:rounded-none"
+        className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-none sm:rounded-none"
+        aria-describedby={undefined}
         overlayClassName="bg-black/35"
       >
         <AssignGroups entry={entry} groups={groups} destination={destination} onDone={() => setOpen(false)} />

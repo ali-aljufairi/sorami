@@ -11,9 +11,9 @@ uv sync --frozen
 uv run --frozen uvicorn api:api --reload --port 8002
 ```
 
-Clerk verification uses CLERK_ISSUER or a canonical CLERK_JWKS_URL. Custom endpoints require the issuer too. GO_BACKEND_URL must point to the Go API. Configure GROQ_API_KEY for plans. TAVILY_API_KEY and YOUTUBE_API_KEY enable additional resources. GMAIL_USER and GMAIL_PASS enable delivery to the learner’s account email.
+Clerk verification uses CLERK_ISSUER or a canonical CLERK_JWKS_URL. Custom endpoints require the issuer too. GO_BACKEND_URL must point to the Go API. Configure OPENAI_API_KEY for plans. TAVILY_API_KEY and YOUTUBE_API_KEY enable additional resources. GMAIL_USER and GMAIL_PASS enable delivery to the learner’s account email.
 
-The planner defaults to Groq’s `openai/gpt-oss-120b`. Set `LLM_MODEL` to override it. The default `LLM_MAX_TOKENS=8192` applies to each model call and includes reasoning and the JSON plan. Both GPT-OSS sizes use [low reasoning effort](https://console.groq.com/docs/reasoning) and exclude reasoning from responses. Other model overrides must support the planner’s JSON prompts.
+The planner defaults to [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). Set `LLM_MODEL` to override it. The default `LLM_MAX_TOKENS=8192` applies to each model call and includes reasoning and the JSON plan. Requests use low reasoning effort and are not stored by OpenAI. A model override must be an OpenAI reasoning model with JSON output.
 
 ## Requests
 

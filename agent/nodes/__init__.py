@@ -1,8 +1,8 @@
-from groq import GroqError
 from langchain_core.exceptions import LangChainException
+from openai import OpenAIError
 
 MODEL_ERRORS = (
-    GroqError,
+    OpenAIError,
     LangChainException,
     ValueError,
     TypeError,

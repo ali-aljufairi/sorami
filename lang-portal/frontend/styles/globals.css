@@ -161,15 +161,6 @@
   }
 }
 @layer components {
-  .glass-card,
-  .glass-card-option {
-    background-color: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-  .glass-card-option:hover {
-    border-color: var(--primary);
-  }
   .wrap {
     width: min(100%, var(--page-width));
     padding-inline: var(--gutter);
@@ -203,6 +194,14 @@
   }
   .action:hover svg {
     transform: translateX(0.13em);
+  }
+  .action.quiet {
+    color: var(--primary);
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+  .action.quiet:hover {
+    background: var(--secondary);
   }
   .action.sun {
     background: var(--sun);

@@ -6,16 +6,16 @@ import { useWordBuilderStore } from "@/stores/word-builder-store"
 import styles from "./settings.module.css"
 
 const options = [
-  { key: "show_hints", name: "Show kanji hints", help: "See meanings and readings while you play." },
+  { key: "show_hints", name: "Show kanji hints", help: "Shows meanings and readings while you play" },
   {
     key: "auto_validate",
     name: "Check answers automatically",
-    help: "Check matching words as you place each kanji.",
+    help: "Checks matching words as you place each kanji",
   },
   {
     key: "auto_clear_on_success",
     name: "Clear correct answers",
-    help: "Empty the slots after you make a valid word.",
+    help: "Empties the slots after you make a valid word",
   },
 ] as const
 
@@ -67,11 +67,8 @@ export function WordBuilderSettings({ level }: { level: number }) {
         </select>
       </div>
       {options.map(({ key, name, help }) => (
-        <div className={styles.row} key={key}>
-          <div>
-            <label htmlFor={key}>{name}</label>
-            <p>{help}</p>
-          </div>
+        <div className={styles.row} key={key} title={help}>
+          <label htmlFor={key}>{name}</label>
           <Switch
             id={key}
             checked={draft[key]}

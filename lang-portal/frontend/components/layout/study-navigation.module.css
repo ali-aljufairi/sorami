@@ -13,9 +13,6 @@
 .sidebar[data-compact] {
   width: var(--rail-width);
 }
-.sidebar[data-peek] {
-  box-shadow: 5px 2px 14px color-mix(in srgb, var(--ink) 6%, transparent);
-}
 .identity {
   width: calc(var(--nav-width) - 1px);
   min-height: calc(var(--member-header) + 1px);
@@ -87,18 +84,11 @@
 .navigation .group:has([aria-current="page"]) .section[aria-expanded="false"] {
   color: var(--primary);
 }
-.navigation [aria-current] {
-  font-weight: 680;
-}
-.navigation [aria-current]::before,
-.group:has([aria-current="page"]) .section[aria-expanded="false"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  background: currentColor;
+.navigation [aria-current] span,
+.group:has([aria-current="page"]) .section[aria-expanded="false"] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 .group,
 .lower {
@@ -124,9 +114,6 @@
 .section[aria-expanded="false"] .arrow {
   transform: rotate(-90deg);
 }
-.section[aria-expanded="true"] {
-  font-weight: 665;
-}
 .links {
   position: relative;
   padding-bottom: 4px;
@@ -147,11 +134,6 @@
 }
 .navigation .links :is(a, button) svg {
   display: none;
-}
-.navigation .links [aria-current]::before {
-  left: 32px;
-  top: 5px;
-  bottom: 5px;
 }
 .sidebar[data-compact] :is(.identity span, .toggle, .navigation span, .arrow) {
   opacity: 0;
@@ -191,7 +173,6 @@
 }
 .dock :is([aria-current], [aria-expanded="true"]) {
   color: var(--primary);
-  font-weight: 680;
 }
 .dock > :is([aria-current], [aria-expanded="true"])::before {
   content: "";

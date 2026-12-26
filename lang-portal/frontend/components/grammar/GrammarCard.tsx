@@ -27,7 +27,7 @@ export function GrammarCard({
         onNavigate={onNavigate}
         className={grammar.row}
       >
-        <span className={styles.kicker}>{point.level}</span>
+        <span className={styles.level}>{point.level}</span>
         <div className={grammar.pattern}>
           <h2 className={styles.term} lang="ja">
             {point.key}

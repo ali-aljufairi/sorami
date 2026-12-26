@@ -1,5 +1,6 @@
 import { useLessonTopic } from "@/components/coach/lesson-context"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useAutoAdvance } from "@/components/study/auto-advance"
 import { useStudySound } from "@/components/study/sound-toggle"
 import { LearnerMochi } from "@/components/coach/mochi-rewards"
 import { ArrowRight, Check, Clock3, SlidersHorizontal, X } from "lucide-react"
@@ -19,6 +20,7 @@ type Props = {
   finishLabel?: string
   passagePosition?: { current: number; total: number }
   answer?: number
+  paused?: boolean
   onPick: (option: number) => void
   onNext: () => void
   onSettings?: () => void
@@ -56,45 +58,40 @@ function CardReveal({
   const picked = success ? undefined : reveal.choices[answer]
   const written = correct.kanji || correct.character
   const reading = correct.kana !== written ? correct.kana : undefined
-  const pickedName = [picked?.kanji || picked?.character, picked?.kana].filter(Boolean).join(" · ")
+  const pickedName = [picked?.kanji || picked?.character, picked?.kana].filter(Boolean).join(" ")
   const pickedMeaning = picked?.english || picked?.meanings
-  const meaning = [correct.part_of_speech, correct.english || correct.meanings].filter(Boolean).join(" · ")
+  const meaning = correct.english || correct.meanings
   return (
     <>
       {(written || reading || meaning) && (
-        <p>
+        <p className="flex flex-wrap gap-x-3">
           {(written || reading) && (
             <span lang="ja" className="font-semibold">
-              {[written, reading].filter(Boolean).join(" · ")}
+              {[written, reading].filter(Boolean).join(" ")}
             </span>
           )}
-          {meaning && (
-            <>
-              {written || reading ? " — " : ""}
-              {meaning}
-            </>
-          )}
+          {meaning && <span>{meaning}</span>}
+          {correct.part_of_speech && <span className="opacity-80">{correct.part_of_speech}</span>}
         </p>
       )}
       {(correct.onyomi || correct.kunyomi) && (
-        <p>
+        <p className="flex flex-wrap gap-x-4">
           {correct.onyomi && (
-            <>
+            <span>
               On’yomi reading <span lang="ja">{correct.onyomi}</span>
-            </>
+            </span>
           )}
-          {correct.onyomi && correct.kunyomi && " · "}
           {correct.kunyomi && (
-            <>
+            <span>
               Kun’yomi reading <span lang="ja">{correct.kunyomi}</span>
-            </>
+            </span>
           )}
         </p>
       )}
       {pickedName && (
         <p>
           You picked <span lang="ja">{pickedName}</span>
-          {pickedMeaning && ` — ${pickedMeaning}`}
+          {pickedMeaning && ` (${pickedMeaning})`}
         </p>
       )}
     </>
@@ -110,6 +107,7 @@ export function Question({
   finishLabel = "Save and finish",
   passagePosition,
   answer,
+  paused = false,
   onPick,
   onNext,
   onSettings,
@@ -129,6 +127,7 @@ export function Question({
       .join("\n"),
   )
   const success = prompt.correct === answer
+  useAutoAdvance(success && !paused && index < total - 1, onNext)
   const play = useStudySound()
   const pick = useCallback(
     (choice: number) => {

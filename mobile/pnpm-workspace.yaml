@@ -1,0 +1,4 @@
+nodeLinker: hoisted
+allowBuilds:
+  browser-tabs-lock: false
+  core-js: false

@@ -22,6 +22,8 @@ var externalID = regexp.MustCompile(`^[a-f0-9]{16,64}$`)
 // Clip is one clip as the home server sends it.
 type Clip struct {
 	Transcribed  bool    `json:"transcribed,omitempty"`
+	Checked      bool    `json:"checked,omitempty"`
+	ShowID       *string `json:"show_id,omitempty"`
 	ExternalID   string  `json:"external_id"`
 	SourceItemID string  `json:"source_item_id"`
 	Series       string  `json:"series"`
@@ -118,6 +120,9 @@ func (s Sync) Validate() (string, []Clip, error) {
 		}
 		if c.English, err = optionalText("english", c.English, 500); err != nil {
 			return "", nil, wrap(err)
+		}
+		if c.ShowID != nil && !showIDShape.MatchString(*c.ShowID) {
+			return "", nil, wrap(errors.New("show_id must be a lowercase hex id"))
 		}
 		if (c.Season != nil && *c.Season < 0) || (c.Episode != nil && *c.Episode < 0) {
 			return "", nil, wrap(errors.New("season and episode must not be negative"))

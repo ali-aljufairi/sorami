@@ -36,6 +36,7 @@ func (h *Handler) PendingTranscript(c *fiber.Ctx) error {
 		       episode_number AS episode, end_ms - start_ms AS duration_ms,
 		       japanese_text AS japanese, english_text AS english, updated_at
 		FROM media_clips WHERE user_id = ? AND transcribed AND reviewed_japanese IS NULL
+		    AND id NOT IN (SELECT id FROM hidden_clips)
 		ORDER BY (id > ?) DESC, id LIMIT 1`, userID, after).Scan(&line)
 	if result.Error != nil {
 		return fail(c, fiber.StatusInternalServerError, "Could not load the transcript")

@@ -24,13 +24,6 @@
   color: var(--sun);
 }
 
-.intro p {
-  margin-top: 1.15rem;
-  font-size: clamp(1.125rem, 1.7vw, 1.4rem);
-  line-height: 1.45;
-  text-wrap: pretty;
-}
-
 .art {
   position: relative;
   width: 100%;
@@ -160,11 +153,6 @@
 
   .intro h1 span {
     display: block;
-  }
-
-  .intro p {
-    font-size: 1.0625rem;
-    margin-top: 0.8rem;
   }
 
   .art {

@@ -48,7 +48,7 @@ export function Feedback({ prompt }: { prompt: Prompt }) {
                 <strong lang="ja">
                   <ReadingText text={prompt.options[index]} />
                 </strong>
-                {" — "}
+                {": "}
                 <FeedbackText text={gloss} />
               </li>
             ))}

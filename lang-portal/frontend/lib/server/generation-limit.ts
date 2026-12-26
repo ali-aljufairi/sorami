@@ -1,6 +1,6 @@
 import "server-only"
 
-export function generationLimit() {
+export function generationLimit({ learner = 6, everyone = 30, active: slots = 4 } = {}) {
   const active = new Set<string>()
   let recent: { userId: string; at: number }[] = []
 
@@ -9,9 +9,9 @@ export function generationLimit() {
     recent = recent.filter((start) => start.at > now - 60_000)
     if (
       active.has(userId) ||
-      active.size >= 4 ||
-      recent.length >= 30 ||
-      recent.filter((start) => start.userId === userId).length >= 6
+      active.size >= slots ||
+      recent.length >= everyone ||
+      recent.filter((start) => start.userId === userId).length >= learner
     )
       return null
     active.add(userId)

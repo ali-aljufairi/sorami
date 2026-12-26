@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react"
+import { useUrlChoice } from "@/hooks/use-url-choice"
 import { StudyLink } from "@/components/study-session/study-link"
-import { ArrowUpRight, ChevronDown } from "lucide-react"
+import { ArrowRight, ChevronDown } from "lucide-react"
 import type { useActivityDates } from "@/hooks/api/useDashboard"
 import { type activityResult, sessionCount } from "./dashboard-data"
 import { StreakCalendar } from "./streak-calendar"
@@ -28,7 +29,8 @@ const utcTimestamp = new Intl.DateTimeFormat("en", { ...format, timeZone: "UTC" 
 const subscribe = () => () => {}
 
 export function ActivityFeed({ items, loading, calendar, sessions, completed, subscribed }: ActivityProps) {
-  const [showCalendar, setShowCalendar] = useState(false)
+  const [view, setView] = useUrlChoice("view", ["activity", "calendar"])
+  const showCalendar = view === "calendar"
   const [expanded, setExpanded] = useState(false)
   const clock = useSyncExternalStore(
     subscribe,
@@ -44,7 +46,7 @@ export function ActivityFeed({ items, loading, calendar, sessions, completed, su
           type="button"
           aria-pressed={!showCalendar}
           aria-controls="study-history"
-          onClick={() => setShowCalendar(false)}
+          onClick={() => setView("activity")}
         >
           Recent activity
         </button>
@@ -52,7 +54,7 @@ export function ActivityFeed({ items, loading, calendar, sessions, completed, su
           type="button"
           aria-pressed={showCalendar}
           aria-controls="study-history"
-          onClick={() => setShowCalendar(true)}
+          onClick={() => setView("calendar")}
         >
           Calendar
         </button>
@@ -71,14 +73,13 @@ export function ActivityFeed({ items, loading, calendar, sessions, completed, su
         ) : items.length === 0 ? (
           <div className={styles.empty}>
             <strong>No recent activity</strong>
-            <p>Start a study session to see it here.</p>
             {subscribed ? (
               <StudyLink href="/study">
-                Choose a study activity <ArrowUpRight size={18} aria-hidden="true" />
+                Choose a study activity <ArrowRight size={18} aria-hidden="true" />
               </StudyLink>
             ) : (
               <StudyLink href="/study/courses">
-                Choose a course <ArrowUpRight size={18} aria-hidden="true" />
+                Choose a course <ArrowRight size={18} aria-hidden="true" />
               </StudyLink>
             )}
           </div>
@@ -96,7 +97,7 @@ export function ActivityFeed({ items, loading, calendar, sessions, completed, su
                     {subscribed && (
                       <>
                         <span className={styles.srOnly}>Open activity</span>
-                        <ArrowUpRight aria-hidden="true" />
+                        <ArrowRight aria-hidden="true" />
                       </>
                     )}
                   </StudyAction>

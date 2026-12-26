@@ -28,8 +28,8 @@ export const studyOptions = [
   { type: "reading", title: "Reading", description: "Answer questions about JLPT passages.", icon: BookOpen },
   {
     type: "chat",
-    title: "Chat tutor",
-    description: "Build sentences and ask for corrections.",
+    title: "Chat with Mochi",
+    description: "Ask questions, talk in Japanese or check a sentence.",
     icon: MessagesSquare,
     session: true,
   },
@@ -70,3 +70,7 @@ export const studyOptions = [
 ]
 
 export type StudyOption = (typeof studyOptions)[number]
+
+export function activityLabel({ type, title, session }: StudyOption) {
+  return session || type === "word-builder" ? title : title + " practice"
+}

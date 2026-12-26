@@ -40,14 +40,11 @@ export function TranscriptReview({ userId, pending }: ReviewProps) {
       <h2 className="text-lg font-semibold">
         {pending} {pending === 1 ? "transcript needs" : "transcripts need"} checking
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Automatic transcripts can miss words. These clips stay out of quizzes and reviews until you check
-        them.
-      </p>
       <button
         type="button"
         className="min-h-11 font-medium text-primary underline"
         aria-expanded={open}
+        title="Clips stay out of quizzes until you check them"
         onClick={() => {
           setOpen(!open)
           setSaved(false)
@@ -137,10 +134,6 @@ function TranscriptEditor({
         clip={{ ...line, kind: "video", clip_id: line.id, episode, transcribed: true }}
         onEnded={() => setHeard(true)}
       />
-      <p className="text-sm text-muted-foreground">
-        Play the full clip. Correct the Japanese and clear the English if it doesn’t match. If you’re unsure,
-        leave this clip unchecked.
-      </p>
       <label className="block text-sm font-medium">
         Japanese transcript
         <textarea
@@ -178,9 +171,14 @@ function TranscriptEditor({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button className="action" type="submit" disabled={!heard || !japanese.trim() || save.isPending}>
+        <button
+          className="action quiet"
+          type="submit"
+          disabled={!heard || !japanese.trim() || save.isPending}
+        >
           {save.isPending ? "Saving…" : "Confirm for quizzes"}
         </button>
+        {!heard && <span className="text-sm text-muted-foreground">Play the full clip first</span>}
         {pending > 1 && (
           <button
             type="button"

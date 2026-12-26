@@ -44,10 +44,7 @@
   color: var(--primary);
   font-size: clamp(0.8rem, 1.2vw, 1rem);
   font-weight: 670;
-  letter-spacing: 0.16em;
-  border-inline-start: 1px solid var(--border);
-  margin-inline-start: 1.15rem;
-  padding-inline-start: 1.15rem;
+  margin-inline-start: 1rem;
   line-height: 1.6;
 }
 .tabs {
@@ -76,7 +73,6 @@
 .levels [aria-pressed="true"] {
   border-color: currentColor;
   color: var(--primary);
-  font-weight: 650;
 }
 .toolbar {
   padding-block: 1.2rem 0.9rem;
@@ -293,13 +289,10 @@ a.icon:hover,
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-.kicker {
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 0.75rem;
+.level {
+  font-size: 0.875rem;
   font-weight: 550;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--primary);
+  color: var(--muted-foreground);
 }
 .term {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", serif;

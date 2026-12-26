@@ -16,7 +16,7 @@ export function PublicDocument({ title, subtitle, updated, sections, children }:
       {sections.map((section, index) => (
         <li key={section.id}>
           <a href={`#${section.id}`}>
-            <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+            <span aria-hidden="true">{index + 1}</span>
             {section.title}
           </a>
         </li>

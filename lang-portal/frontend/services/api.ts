@@ -21,6 +21,7 @@ import type {
   ClipLibrary,
   ClipTranscript,
   MediaLinks,
+  MediaShow,
   NewMediaLink,
   NewYouTubeMoment,
   YouTubeMoment,
@@ -123,9 +124,17 @@ export function createApiService(client: ApiClient) {
         ? client.put<{ cloud_transcription: boolean }>(path, {})
         : client.delete<{ cloud_transcription: boolean }>(path)
     },
+    shows: () => client.get<{ shows: MediaShow[] }>(endpoint("/clips/shows")),
+    chooseShow: (show: MediaShow, selected: boolean) =>
+      client.put<{ selected: boolean }>(endpoint("/clips/shows/" + show.link_id + "/" + show.id), {
+        selected,
+      }),
+    hide: (id: number) => client.put<{ hidden: boolean }>(endpoint("/clips/" + id + "/hidden"), {}),
     unlink: (id: number) => client.delete<{ removed: boolean }>(endpoint("/clips/links/" + id)),
     moments: () => client.get<YouTubeMoments>(endpoint("/clips/moments")),
     youtube: (input: YouTubeQuery) => client.post<YouTubeResults>(endpoint("/clips/youtube"), input),
+    makeClips: (input: { video: string; start_ms: number; series: string }) =>
+      client.post<{ made: number; next_start_ms: number }>("/api/youtube-clips", input),
     saveMoment: (input: NewYouTubeMoment) =>
       client.post<{ moment: YouTubeMoment }>(endpoint("/clips/moments"), input),
     removeMoment: (id: number) => client.delete<{ removed: boolean }>(endpoint("/clips/moments/" + id)),

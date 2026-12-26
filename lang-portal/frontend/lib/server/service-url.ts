@@ -46,7 +46,7 @@ export function serviceUrl(service: Service, path: string): URL {
 }
 
 // Linked media servers authenticate with a dedicated token on these paths.
-export function mediaClipUrl(action: "sync" | "transcription"): URL {
+export function mediaClipUrl(action: "sync" | "shows" | "transcription"): URL {
   const { configured, prefix } = configuredBase("langportal")
   return new URL(configured.origin + prefix + "/api/internal/media-clips/" + action)
 }

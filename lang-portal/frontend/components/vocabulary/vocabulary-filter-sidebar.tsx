@@ -144,15 +144,14 @@ export function VocabularyFilters({
       <div id="vocabulary-filters" hidden={!open}>
         <div className="grid gap-5 border-y border-border py-5 sm:grid-cols-2 lg:grid-cols-3">
           <fieldset className="min-w-0">
-            <legend className={styles.kicker}>Groups</legend>
-            {groups.length > 1 && (
-              <p className="my-2 text-sm text-muted-foreground">Match all selected groups.</p>
-            )}
+            <legend className="font-semibold" title="Match all selected groups">
+              Groups
+            </legend>
             <GroupChoices groups={groups} selected={selectedGroups} onChange={setGroups} />
           </fieldset>
           {contentType !== "kanji" && (
             <fieldset className="min-w-0 lg:col-span-2">
-              <legend className={styles.kicker}>Words</legend>
+              <legend className="font-semibold">Words</legend>
               <div className="flex flex-wrap items-center gap-x-6 py-2">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2">
                   <input
@@ -198,7 +197,7 @@ export function VocabularyFilters({
           )}
           {contentType !== "words" && (
             <fieldset className="min-w-0">
-              <legend className={styles.kicker}>Kanji</legend>
+              <legend className="font-semibold">Kanji</legend>
               <div className="flex flex-wrap gap-x-6 py-2">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2">
                   <input

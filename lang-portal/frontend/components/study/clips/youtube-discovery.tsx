@@ -72,7 +72,7 @@ export function YouTubeDiscovery({
               setInvalid(false)
             }}
           />
-          <button className="action" type="submit">
+          <button className="action quiet" type="submit">
             <Search className="size-4" aria-hidden /> Search YouTube
           </button>
         </div>
@@ -90,15 +90,15 @@ export function YouTubeDiscovery({
             }}
           >
             @NetflixAnime
-          </button>{" "}
-          on YouTube. Searches go to YouTube when you submit.
+          </button>
+          . Searches go to YouTube.
         </p>
       )}
       {current && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <h3 className="min-w-0 break-words font-semibold [overflow-wrap:anywhere]">
-              {videos ? "Videos" : "Playlists"} · {current.title}
+              {videos ? "Videos in" : "Playlists for"} {current.title}
             </h3>
             <button
               type="button"
@@ -124,10 +124,11 @@ export function YouTubeDiscovery({
           ) : (
             <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-sm border border-border">
               {listing.data.items.map((item, i) => (
-                <li key={item.id + i} className="px-3 py-1.5">
+                <li key={item.id + i}>
                   <button
                     type="button"
-                    className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-medium hover:text-primary"
+                    title={item.channel}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium hover:text-primary"
                     onClick={() =>
                       videos
                         ? onChoose({
@@ -145,16 +146,12 @@ export function YouTubeDiscovery({
                   {item.channel_id && current.query.kind === "search" ? (
                     <button
                       type="button"
-                      className="min-h-10 text-left text-sm text-muted-foreground underline [overflow-wrap:anywhere]"
+                      className="min-h-11 px-3 text-left text-sm text-muted-foreground underline [overflow-wrap:anywhere]"
                       onClick={() => open({ kind: "channel", value: item.channel_id }, item.channel)}
                     >
                       More from {item.channel}
                     </button>
-                  ) : (
-                    <p className="pb-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                      {item.channel}
-                    </p>
-                  )}
+                  ) : null}
                 </li>
               ))}
             </ul>

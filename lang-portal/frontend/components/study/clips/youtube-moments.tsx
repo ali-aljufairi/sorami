@@ -4,6 +4,7 @@ import { useState } from "react"
 import { LoaderCircle } from "lucide-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useApiClient } from "@/hooks/useApiClient"
+import { ApiError } from "@/lib/api-client"
 import { createApiService } from "@/services/api"
 import type { ClipMedia, NewYouTubeMoment } from "@/types/api"
 import { ClipPlayer } from "./clip-player"
@@ -70,6 +71,7 @@ export function YouTubeMoments({ userId }: { userId: string }) {
   const [draft, setDraft] = useState<Draft>(empty)
   const [video, setVideo] = useState<SelectedVideo | null>(null)
   const [manual, setManual] = useState(false)
+  const [listenedTo, setListenedTo] = useState<number | null>(null)
   const [selection, setSelection] = useState("")
   const [problem, setProblem] = useState<string | null>(null)
   const [showing, setShowing] = useState<NewYouTubeMoment | null>(null)
@@ -93,6 +95,16 @@ export function YouTubeMoments({ userId }: { userId: string }) {
     onSuccess: () => {
       setRemoving(null)
       void cache.invalidateQueries({ queryKey: ["clips", userId] })
+    },
+  })
+
+  const make = useMutation({
+    mutationFn: (start: number) =>
+      api.clips.makeClips({ video: video?.id ?? "", start_ms: start, series: draft.series }),
+    retry: false,
+    onSuccess: ({ made, next_start_ms }) => {
+      setListenedTo(next_start_ms)
+      if (made) void cache.invalidateQueries({ queryKey: ["clips", userId] })
     },
   })
 
@@ -133,10 +145,6 @@ export function YouTubeMoments({ userId }: { userId: string }) {
         <h2 id="youtube-moments" className="text-xl font-semibold">
           Practice with YouTube
         </h2>
-        <p className="text-muted-foreground">
-          Search public playlists or open a video. Capture a line as you watch, or choose it from your own
-          subtitles. Quizzes play the original video on YouTube.
-        </p>
         <p className="text-sm text-muted-foreground">
           By using YouTube practice, you agree to the{" "}
           <a href="https://www.youtube.com/t/terms" className="underline">
@@ -169,6 +177,8 @@ export function YouTubeMoments({ userId }: { userId: string }) {
                 setProblem(null)
                 setSelection("")
                 save.reset()
+                make.reset()
+                setListenedTo(null)
               }}
             />
             <button
@@ -179,9 +189,67 @@ export function YouTubeMoments({ userId }: { userId: string }) {
               Enter times manually
             </button>
           </div>
+          {(video || manual) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+                {video?.title ?? "Save a line"}
+              </h3>
+              <button
+                type="button"
+                className="min-h-11 text-sm font-medium underline"
+                onClick={() => {
+                  setVideo(null)
+                  setManual(false)
+                  setSelection("")
+                  setShowing(null)
+                  setProblem(null)
+                  setDraft(empty)
+                  save.reset()
+                  make.reset()
+                  setListenedTo(null)
+                }}
+                disabled={save.isPending || make.isPending}
+              >
+                Choose another video
+              </button>
+            </div>
+          )}
           {video && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <button
+                type="button"
+                className="action quiet"
+                title="Sorami listens to five minutes of the video and saves the clear lines."
+                disabled={make.isPending}
+                onClick={() => make.mutate(listenedTo ?? video.start)}
+              >
+                {make.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                <span>{listenedTo !== null ? "Make more clips" : "Make clips"}</span>
+              </button>
+              {!manual && (
+                <button type="button" className="min-h-11 text-sm underline" onClick={() => setManual(true)}>
+                  Choose a line yourself
+                </button>
+              )}
+              {make.isPending ? (
+                <p role="status">Listening to the video. This can take two minutes.</p>
+              ) : make.isError ? (
+                <p role="alert">
+                  {make.error instanceof ApiError && make.error.status === 403
+                    ? "Making clips needs Basic or Pro. You can still choose a line yourself."
+                    : "Couldn’t make clips from this video. Try again later or choose a line yourself."}
+                </p>
+              ) : make.data ? (
+                <p role="status">
+                  {make.data.made
+                    ? `${make.data.made} ${make.data.made === 1 ? "clip" : "clips"} saved`
+                    : "No clear new lines in this part"}
+                </p>
+              ) : null}
+            </div>
+          )}
+          {video && manual && (
             <div className="space-y-3">
-              <h3 className="font-semibold [overflow-wrap:anywhere]">{video.title}</h3>
               <YouTubeCapture
                 video={video}
                 onSelect={(range) => {
@@ -199,7 +267,7 @@ export function YouTubeMoments({ userId }: { userId: string }) {
               />
             </div>
           )}
-          {(video || manual) && (
+          {manual && (
             <form
               className="grid gap-3 sm:grid-cols-2"
               onSubmit={(event) => {
@@ -208,28 +276,10 @@ export function YouTubeMoments({ userId }: { userId: string }) {
                 if (moment && !save.isPending) save.mutate(moment)
               }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:col-span-2">
-                <p role="status">
-                  {selection || (draft.start && draft.end ? `Selected ${draft.start} to ${draft.end}.` : "")}
-                </p>
-                <button
-                  type="button"
-                  className="min-h-11 font-medium underline"
-                  onClick={() => {
-                    setVideo(null)
-                    setManual(false)
-                    setSelection("")
-                    setShowing(null)
-                    setProblem(null)
-                    setDraft(empty)
-                    save.reset()
-                  }}
-                  disabled={save.isPending}
-                >
-                  Choose another video
-                </button>
-              </div>
-              {manual && (
+              <p role="status" className="text-sm sm:col-span-2">
+                {selection || (draft.start && draft.end ? `Selected ${draft.start} to ${draft.end}.` : "")}
+              </p>
+              {!video && (
                 <label className={`${label} sm:col-span-2`}>
                   YouTube link
                   <input
@@ -241,9 +291,9 @@ export function YouTubeMoments({ userId }: { userId: string }) {
                   />
                 </label>
               )}
-              <details className="min-w-0 sm:col-span-2" open={manual || undefined}>
+              <details className="min-w-0 sm:col-span-2" open={!video || undefined}>
                 <summary className="cursor-pointer py-2 text-sm font-medium underline">
-                  {manual ? "Times" : "Adjust times manually"}
+                  {video ? "Adjust times manually" : "Times"}
                 </summary>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className={label}>
@@ -296,7 +346,7 @@ export function YouTubeMoments({ userId }: { userId: string }) {
                 />
               </label>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                <button type="submit" className="action" disabled={save.isPending}>
+                <button type="submit" className="action quiet" disabled={save.isPending}>
                   {save.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}
                   <span>Save moment</span>
                 </button>
@@ -323,7 +373,7 @@ export function YouTubeMoments({ userId }: { userId: string }) {
               ) : null}
               {save.isSuccess && (
                 <p className="sm:col-span-2" role="status">
-                  Moment saved. Choose another line or start a quiz above.
+                  Moment saved
                 </p>
               )}
             </form>
@@ -344,7 +394,7 @@ export function YouTubeMoments({ userId }: { userId: string }) {
                   <ReadingText text={moment.japanese} />
                 </p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {moment.series} · {clock(moment.start_ms)} to {clock(moment.end_ms)}
+                  {moment.series}, {clock(moment.start_ms)} to {clock(moment.end_ms)}
                 </p>
               </div>
               {removing === moment.id ? (

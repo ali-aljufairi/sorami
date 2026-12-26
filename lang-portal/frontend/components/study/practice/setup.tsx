@@ -28,7 +28,7 @@ const control =
   "mt-1 block h-11 w-full min-w-0 truncate rounded-sm border border-border bg-background px-3 font-normal text-foreground"
 const label = "block min-w-0 text-sm font-medium text-muted-foreground"
 const toggle =
-  "relative min-h-11 min-w-11 px-1 text-base font-medium text-muted-foreground hover:text-primary aria-pressed:font-bold aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary"
+  "relative min-h-11 min-w-11 px-1 text-base font-medium text-muted-foreground hover:text-primary aria-pressed:text-primary aria-pressed:after:absolute aria-pressed:after:inset-x-0 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary"
 
 export function Setup({
   settingsOnly = false,
@@ -184,8 +184,7 @@ export function Setup({
                   )}
                   {available.map((course) => (
                     <option key={course.id} value={course.id}>
-                      {courses ? `N${course.level} · ` : ""}
-                      {course.name}
+                      {courses ? `N${course.level} ${course.name}` : course.name}
                     </option>
                   ))}
                 </select>
@@ -401,12 +400,6 @@ export function Setup({
                       </label>
                     ))}
                   </div>
-                  {kanjiAnswers.length > 1 && (
-                    <p className="text-sm text-muted-foreground">
-                      Each choice combines {new Intl.ListFormat("en").format(kanjiAnswers)} when available.
-                      Select one matching choice for a single grade.
-                    </p>
-                  )}
                 </div>
               )}
               {words && !p.course && (

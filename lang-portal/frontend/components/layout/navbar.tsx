@@ -13,7 +13,7 @@ import { Notifications } from "./notifications"
 import { SoundToggle } from "@/components/study/sound-toggle"
 import Logo from "@/components/ui/Logo"
 import { newStudySessionPath } from "@/lib/study-session-path"
-import { studyOptions } from "@/components/study-session/constants"
+import { activityLabel, studyOptions } from "@/components/study-session/constants"
 import styles from "./shell.module.css"
 
 const visitor = [
@@ -98,10 +98,12 @@ export default function Navbar({
         ...member,
         ["Settings", "/settings", "account profile preferences"],
         ["Learning preferences", "/settings/learning", "settings language JLPT level daily goal"],
+        ["Learning history", "/dashboard/learning", "progress results stats"],
+        ["Clips", "/study/clips", "shows video listening youtube jellyfin"],
         ["Practice settings", "/settings/practice"],
         ["Billing", "/settings/billing", "settings subscription trial code redeem"],
         ["Free lessons", "/learn"],
-        ["My learning goal", "/onboarding"],
+        ["Learning goals", "/onboarding", "JLPT level daily target"],
         ["Flashcards", "/study/flashcards"],
         ["Courses", "/study/courses"],
         ["Plans", "/pricing", "pricing"],
@@ -121,13 +123,13 @@ export default function Navbar({
     { title: "Take a tour", run: () => navigate("/?tour=welcome") },
     { title: "Switch light or dark theme", run: appearance },
     ...lessons.map(({ name, slug, heading }) => ({
-      title: name + " · " + heading,
+      title: name + ": " + heading,
       keywords: "lesson " + slug,
       run: () => navigate("/learn/" + slug),
     })),
     ...studyOptions.map((option) => ({
       keywords: practiceKeywords[option.type],
-      title: "Practice · " + option.title,
+      title: activityLabel(option),
       run: () => study(option.type, "session" in option),
     })),
   ].filter((action) => {
@@ -329,7 +331,7 @@ export default function Navbar({
                 key={title}
                 onClick={() => execute(index)}
               >
-                {title}
+                <span>{title}</span>
                 <ArrowRight size={16} />
               </button>
             ))}

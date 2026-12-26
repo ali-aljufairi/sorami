@@ -26,11 +26,10 @@ export default function ReviewPage() {
                 </button>
               </>
             ) : due === 0 ? (
-              "You’re all caught up."
+              "Nothing due"
             ) : (
               <>
-                <strong className="text-primary">{due}</strong> {due === 1 ? "item" : "items"} due across all
-                subjects.
+                <strong className="text-primary">{due}</strong> {due === 1 ? "item" : "items"} due
               </>
             )}
           </p>

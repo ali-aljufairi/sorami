@@ -41,6 +41,9 @@ type row struct {
 	MediaURL     string    `gorm:"column:media_url"`
 	PosterURL    *string   `gorm:"column:poster_url"`
 	UpdatedAt    time.Time `gorm:"column:updated_at"`
+	ShowID       *string   `gorm:"column:show_id"`
+	ReviewedJA   *string   `gorm:"column:reviewed_japanese"`
+	ReviewedEN   *string   `gorm:"column:reviewed_english"`
 }
 
 func (row) TableName() string { return "media_clips" }
@@ -69,7 +72,12 @@ func save(db *gorm.DB, link linkRef, origin, source string, clips []Clip, comple
 		ids := make([]string, 0, len(clips))
 		for _, c := range clips {
 			ids = append(ids, c.ExternalID)
+			var reviewedJA, reviewedEN *string
+			if c.Transcribed && c.Checked {
+				reviewedJA, reviewedEN = &c.Japanese, c.English
+			}
 			rows = append(rows, row{
+				ShowID: c.ShowID, ReviewedJA: reviewedJA, ReviewedEN: reviewedEN,
 				UserID: link.UserID, LinkID: link.ID, Source: source, ExternalID: c.ExternalID,
 				SourceItemID: c.SourceItemID, SeriesTitle: c.Series, ItemTitle: c.Title, Season: c.Season,
 				Episode: c.Episode, StartMS: c.StartMS, EndMS: c.EndMS, Japanese: c.Japanese, Transcribed: c.Transcribed,
@@ -79,10 +87,10 @@ func save(db *gorm.DB, link linkRef, origin, source string, clips []Clip, comple
 		if len(rows) > 0 {
 			updates := clause.AssignmentColumns([]string{
 				"source_item_id", "series_title", "item_title", "season_number", "episode_number",
-				"start_ms", "end_ms", "transcribed", "japanese_text", "english_text", "media_url", "poster_url", "updated_at",
+				"start_ms", "end_ms", "transcribed", "japanese_text", "english_text", "media_url", "poster_url", "updated_at", "show_id",
 			})
 			// A routine sync must preserve corrections, but never transfer them to changed audio or text.
-			const unchanged = `CASE WHEN
+			const corrected = `CASE WHEN media_clips.reviewed_japanese IS NOT NULL AND
 				(media_clips.source_item_id, media_clips.start_ms, media_clips.end_ms, media_clips.media_url,
 				 media_clips.transcribed, media_clips.japanese_text, media_clips.english_text)
 				IS NOT DISTINCT FROM
@@ -90,8 +98,8 @@ func save(db *gorm.DB, link linkRef, origin, source string, clips []Clip, comple
 				 excluded.transcribed, excluded.japanese_text, excluded.english_text)
 				THEN media_clips.`
 			updates = append(updates, clause.Assignments(map[string]any{
-				"reviewed_japanese": gorm.Expr(unchanged + "reviewed_japanese END"),
-				"reviewed_english":  gorm.Expr(unchanged + "reviewed_english END"),
+				"reviewed_japanese": gorm.Expr(corrected + "reviewed_japanese ELSE excluded.reviewed_japanese END"),
+				"reviewed_english":  gorm.Expr(corrected + "reviewed_english ELSE excluded.reviewed_english END"),
 			})...)
 			err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "link_id"}, {Name: "external_id"}},
@@ -174,7 +182,7 @@ func (h *Handler) Library(c *fiber.Ctx) error {
             COUNT(*) FILTER (WHERE p.next_due <= NOW() AND (NOT c.transcribed OR c.reviewed_japanese IS NOT NULL)) AS due
         FROM media_clips c
         LEFT JOIN progress p ON p.user_id = c.user_id AND p.item_type = 'clip_question' AND p.item_id = c.id
-        WHERE c.user_id = ?
+        WHERE c.user_id = ? AND c.id NOT IN (SELECT id FROM hidden_clips)
         GROUP BY c.series_title
         ORDER BY c.series_title`, userID).Scan(&rows).Error
 	if err != nil {

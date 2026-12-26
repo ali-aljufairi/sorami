@@ -52,10 +52,7 @@ function DisplayName({ fallback }: { fallback: string }) {
         }
       }}
     >
-      <div>
-        <label htmlFor="display-name">Display name</label>
-        <p>The name you see in Sorami.</p>
-      </div>
+      <label htmlFor="display-name">Display name</label>
       <div>
         <div className={styles.inline}>
           <input
@@ -121,7 +118,7 @@ export function AccountTab() {
           {user.emailAddresses.map((email) => (
             <p key={email.id}>
               {email.emailAddress}
-              {email.id === user.primaryEmailAddressId && " · Primary"}
+              {user.emailAddresses.length > 1 && email.id === user.primaryEmailAddressId && " (primary)"}
             </p>
           ))}
         </div>
@@ -137,8 +134,8 @@ export function AccountTab() {
             user.externalAccounts.map((account) => (
               <p key={account.id}>
                 <span className="capitalize">{account.provider}</span>
-                {account.emailAddress && ` · ${account.emailAddress}`}
-                {account.verification?.status === "verified" && " · Verified"}
+                {account.emailAddress && ` (${account.emailAddress})`}
+                {account.verification?.status !== "verified" && ", not verified"}
               </p>
             ))
           ) : (
@@ -153,11 +150,7 @@ export function AccountTab() {
       <div className={styles.row}>
         <div>
           <h3>Password and verification</h3>
-          <p>
-            {user.twoFactorEnabled
-              ? "Two-step verification is on."
-              : "Manage your password and signed-in devices in Security."}
-          </p>
+          {user.twoFactorEnabled && <p>Two-step verification is on.</p>}
         </div>
         <button
           className={styles.link}
@@ -227,7 +220,6 @@ export function BillingTab() {
                 {next.date.toLocaleDateString()}.
               </p>
             )}
-            {(isPro || isBasic) && <p>Review payments or cancel your subscription in Clerk.</p>}
           </div>
           <SubscriptionDetailsButton for="user" onSubscriptionCancel={() => void revalidate()}>
             <button className={styles.link}>

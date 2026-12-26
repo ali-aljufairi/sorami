@@ -1,11 +1,9 @@
+import { linkToken, transcriptionFail as fail, transcriptionPermit } from "@/lib/server/media-clips"
 import { readBody } from "@/lib/server/request-body"
-import { mediaClipUrl } from "@/lib/server/service-url"
 
 const sampleRate = 16000
 const bytesPerSecond = sampleRate * 2
 const headers = { "Cache-Control": "private, no-store" }
-const fail = (status: number) =>
-  Response.json({ error: "Clip transcription unavailable" }, { status, headers })
 
 // Raw s16le has no file metadata, alternate streams or unbounded compressed duration.
 function wav(pcm: Buffer) {
@@ -25,10 +23,44 @@ function wav(pcm: Buffer) {
   return new Blob([new Uint8Array(h), new Uint8Array(pcm)], { type: "audio/wav" })
 }
 
+async function recognize(request: Request, key: string, audio: Blob, model: string) {
+  const data = new FormData()
+  data.append("file", audio, "audio.wav")
+  data.append("model", model)
+  data.append("language", "ja")
+  data.append("temperature", "0")
+  data.append("response_format", "verbose_json")
+  const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key },
+    body: data,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
+  })
+  if (!response.ok) return fail(response.status === 429 ? 429 : 502)
+  const { segments } = await response.json()
+  return Array.isArray(segments) && segments.length <= 128 ? segments : fail(502)
+}
+
+// The second transcript only backs the check step, so nearby speech is welcome.
+function heardNearby(
+  segments: { start?: number; end?: number; text?: string }[],
+  start: number,
+  end: number,
+) {
+  return segments
+    .filter(
+      (other) => Number(other?.start) < end && Number(other?.end) > start && typeof other.text === "string",
+    )
+    .map((other) => other.text?.trim())
+    .join(" ")
+    .slice(0, 600)
+}
+
 async function transcribe(request: Request, checkOnly: boolean) {
-  if (request.headers.has("origin")) return fail(403)
-  const token = request.headers.get("authorization") ?? ""
-  if (!/^Bearer smc_[A-Za-z0-9_-]{43}$/.test(token)) return fail(401)
+  const token = linkToken(request)
+  if (typeof token === "number") return fail(token)
   const key = process.env.GROQ_API_KEY
   if (!key) return fail(503)
   let audio: Buffer | undefined
@@ -40,34 +72,16 @@ async function transcribe(request: Request, checkOnly: boolean) {
     audio = body
   }
   try {
-    // Only the link token goes to Go. The API rechecks consent, current access
-    // and the account's shared daily budget on each provider request.
-    const permit = await fetch(mediaClipUrl("transcription"), {
-      method: checkOnly ? "GET" : "POST",
-      headers: { Authorization: token },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
-    })
-    if (permit.status !== 204) return fail([401, 403, 429].includes(permit.status) ? permit.status : 503)
+    const refused = await transcriptionPermit(request, token, checkOnly)
+    if (refused) return refused
     if (!audio) return new Response(null, { status: 204, headers })
-    const data = new FormData()
-    data.append("file", wav(audio), "audio.wav")
-    data.append("model", "whisper-large-v3")
-    data.append("language", "ja")
-    data.append("temperature", "0")
-    data.append("response_format", "verbose_json")
-    const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + key },
-      body: data,
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
-    })
-    if (!response.ok) return fail(response.status === 429 ? 429 : 502)
-    const { segments } = await response.json()
-    if (!Array.isArray(segments) || segments.length > 128) return fail(502)
+    const recording = wav(audio)
+    const [segments, second] = await Promise.all([
+      recognize(request, key, recording, "whisper-large-v3"),
+      recognize(request, key, recording, "whisper-large-v3-turbo"),
+    ])
+    if (segments instanceof Response) return segments
+    if (second instanceof Response) return second
     const duration = audio.length / bytesPerSecond
     const lines = []
     for (const segment of segments) {
@@ -91,6 +105,7 @@ async function transcribe(request: Request, checkOnly: boolean) {
         start_ms: Math.round(start * 1000),
         end_ms: Math.round(Math.min(end, duration) * 1000),
         text: text.trim(),
+        alternative: heardNearby(second, start, end),
       })
     }
     return Response.json({ segments: lines }, { headers })

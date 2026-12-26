@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react"
 import { SubscriptionGate } from "@/components/subscription/subscription-gate"
 
 const paths = [
-  ["words", "言葉", "Vocabulary practice", "Read a word and recall its meaning."],
-  ["kanji", "漢字", "Kanji practice", "Match characters with readings and meanings."],
+  ["words", "言葉", "Vocabulary practice"],
+  ["kanji", "漢字", "Kanji practice"],
 ]
 
 export default function FlashcardsPage() {
@@ -20,7 +20,7 @@ export default function FlashcardsPage() {
         </Link>
         <h1 className="mt-1 mb-7 text-4xl font-bold tracking-tight">Flashcards</h1>
         <div className="border-t border-border">
-          {paths.map(([path, jp, title, detail]) => (
+          {paths.map(([path, jp, title]) => (
             <Link
               key={path}
               href={`/study/${path}`}
@@ -29,10 +29,7 @@ export default function FlashcardsPage() {
               <span lang="ja" className="font-serif text-3xl font-bold text-primary md:text-5xl">
                 {jp}
               </span>
-              <div className="flex-1">
-                <h2 className="text-2xl font-semibold">{title}</h2>
-                <p className="text-muted-foreground">{detail}</p>
-              </div>
+              <h2 className="flex-1 text-2xl font-semibold">{title}</h2>
               <ArrowRight className="size-5 shrink-0 text-primary" />
             </Link>
           ))}

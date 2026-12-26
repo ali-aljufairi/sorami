@@ -15,6 +15,38 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
 {
     // Bound work on large libraries. Cached items do not spend this budget.
     internal const int SpeechItemsPerRun = 3;
+    internal const int CloudItemsPerRun = 8;
+    private const int ShowLimit = 2000;
+
+    /// <summary>One episode of each show in turn, so a long show does not hold up the others.</summary>
+    internal static List<MediaEntry> TakeTurns(IReadOnlyList<MediaEntry> items, IReadOnlySet<string>? selected) =>
+        items.GroupBy(item => item.ShowId)
+            .SelectMany(show => show.Select((item, turn) => (Item: item, Turn: turn)))
+            .OrderBy(entry => selected?.Contains(entry.Item.ShowId) == false)
+            .ThenBy(entry => entry.Turn)
+            .Select(entry => entry.Item)
+            .ToList();
+
+    private static ShowsRequest Shows(IReadOnlyList<MediaEntry> items) =>
+        new(items.Where(item => item.ShowId.Length > 0)
+            .GroupBy(item => item.ShowId)
+            .Take(ShowLimit)
+            .Select(show => new Show(show.Key, Limit(show.First().Series, 200, "Untitled"), show.Count()))
+            .ToList());
+
+    private async Task<List<ClipLine>> CheckAsync(IReadOnlyList<Cue> chosen, List<ClipLine> lines, ClipSettings settings, CancellationToken cancellationToken)
+    {
+        if (lines.Count == 0)
+        {
+            return lines;
+        }
+
+        var request = new CheckRequest(lines.Zip(chosen, (line, cue) => new CheckLine(line.Japanese, cue.Alternative ?? string.Empty, line.English)).ToList());
+        var answers = await sorami.CheckAsync(settings.SyncUrl, settings.Token, request, cancellationToken).ConfigureAwait(false);
+        return lines.Zip(answers, (line, answer) => answer is null ? null : line with { Japanese = answer, Checked = true })
+            .OfType<ClipLine>()
+            .ToList();
+    }
 
     private async Task<IReadOnlyList<Cue>> TrackAsync(MediaEntry item, int? stream, CancellationToken cancellationToken)
     {
@@ -80,7 +112,7 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
     public async Task<SyncSummary> RunAsync(ClipSettings settings, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var state = files.LoadState();
-        var items = library.Items(settings.Libraries, settings.Movies, settings.Speech is not null, settings.AnimeOnly);
+        var items = library.Items(settings.Libraries, settings.Movies, (settings.Speech ?? settings.SpeechOnConsent) is not null, settings.AnimeOnly);
         if (items.Count == 0 && state.Items.Count > 0)
         {
             // Never empty Sorami because the library answered with nothing; wait for a later pass.
@@ -88,12 +120,23 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
             return new SyncSummary(0, 0, 0, 0, 0, null);
         }
 
+        IReadOnlySet<string>? selected = null;
+        if (settings.Token.Length > 0 && Shows(items) is { Shows.Count: > 0 } shows)
+        {
+            var answer = await sorami.ShowsAsync(settings.SyncUrl, settings.Token, shows, cancellationToken).ConfigureAwait(false);
+            selected = answer?.Selected.ToHashSet(StringComparer.Ordinal);
+            if (answer is { Cloud: true } && settings.SpeechOnConsent is not null)
+            {
+                settings = settings with { Speech = settings.SpeechOnConsent };
+            }
+        }
+
         var next = new SyncState();
         var clips = new List<SyncClip>();
         var keep = new HashSet<string>(StringComparer.Ordinal);
         int made = 0, failed = 0, done = 0;
-        int speechBudget = SpeechItemsPerRun;
-        foreach (var item in items)
+        int speechBudget = settings.Speech is { Cloud: true } ? CloudItemsPerRun : SpeechItemsPerRun;
+        foreach (var item in TakeTurns(items, selected))
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(90.0 * done++ / items.Count);
@@ -104,15 +147,18 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
 
             var key = $"{item.Version}|{item.RuntimeMs}|{item.Japanese}|{item.English}|{item.Audio}|{settings.PerItem}|{settings.Speech?.PreferSpeech}";
             state.Items.TryGetValue(item.ItemId, out var cached);
-            if (cached is null && made >= settings.MaxNew)
+            var wanted = selected?.Contains(item.ShowId) != false;
+            if (cached is null && (!wanted || made >= settings.MaxNew))
             {
                 continue;
             }
 
             List<ClipLine> lines;
-            if (cached is not null && cached.Key == key)
+            var outdated = settings.Speech is { Cloud: true } && cached?.Lines.Any(line => line is { Transcribed: true, Checked: false }) == true;
+            if (cached is not null && (!wanted || (cached.Key == key && !outdated)))
             {
                 lines = cached.Lines;
+                key = cached.Key;
             }
             else
             {
@@ -139,6 +185,10 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
                             var speech = await transcriber.TranscribeAsync(item, settings.Speech!, settings.PerItem, cancellationToken).ConfigureAwait(false);
                             chosen = Subtitles.Pick(speech, settings.PerItem);
                             lines = await LinesAsync(item, chosen, true, cancellationToken).ConfigureAwait(false);
+                            if (settings.Speech!.Cloud)
+                            {
+                                lines = await CheckAsync(chosen, lines, settings, cancellationToken).ConfigureAwait(false);
+                            }
                         }
                     }
                     else
@@ -178,7 +228,7 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
                 string video = files.Video(id), poster = files.Poster(id);
                 if (!File.Exists(video) || !File.Exists(poster))
                 {
-                    if (made >= settings.MaxNew)
+                    if (!wanted || made >= settings.MaxNew)
                     {
                         continue;
                     }
@@ -211,7 +261,9 @@ public sealed class ClipSync(IMediaLibrary library, IClipCutter cutter, ISoramiC
                     line.English,
                     $"{settings.PublicBase}/{id}.mp4",
                     $"{settings.PublicBase}/{id}.jpg",
-                    line.Transcribed));
+                    line.Transcribed,
+                    line.Checked,
+                    item.ShowId.Length > 0 ? item.ShowId : null));
             }
         }
 

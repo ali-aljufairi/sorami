@@ -39,10 +39,10 @@ export function SubscriptionGate({
       <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
         {isSignedIn ? feature : "Sign in to practice"}
       </h1>
-      <p className="my-4 max-w-md text-muted-foreground">
+      <p className="my-4 text-muted-foreground">
         {isSignedIn
-          ? "Choose a study plan to use this activity, or keep learning with a free introductory lesson."
-          : "Sign in to use " + feature + " and keep track of your progress."}
+          ? "This activity is part of the paid plans."
+          : "You need an account to use " + feature + "."}
       </p>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-6">
         <Link

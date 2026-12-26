@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.Sorami.Clips;
 
-/// <summary>One subtitle cue, times in milliseconds.</summary>
-public sealed record Cue(int StartMs, int EndMs, string Text)
+/// <summary>One subtitle cue, times in milliseconds, with a second transcript when speech made it.</summary>
+public sealed record Cue(int StartMs, int EndMs, string Text, string? Alternative = null)
 {
     public int DurationMs => EndMs - StartMs;
 }

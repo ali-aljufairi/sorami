@@ -107,9 +107,7 @@ export function ActivePanel({
           <TranscriptView transcriptMessages={transcriptMessages} />
         ) : (
           <div className="py-6">
-            <p className="text-sm text-muted-foreground">
-              The transcript is hidden. It will still be saved when the call ends.
-            </p>
+            <p className="text-sm text-muted-foreground">Your transcript is saved when the call ends.</p>
             <p lang="ja" className="mt-6 text-2xl leading-relaxed font-semibold">
               <ReadingText text={assistant.example} />
             </p>

@@ -39,7 +39,6 @@ async function checkKanjiFields(page, theme) {
     } else {
       await page.getByLabel("On’yomi").selectOption("ask")
       await page.getByLabel("Meaning").selectOption("ask")
-      await expect(page.getByText(/Each choice combines On’yomi and Meaning/)).toBeVisible()
       await inspect(page)
     }
     await expect(page.getByLabel("Character")).toHaveValue("show")

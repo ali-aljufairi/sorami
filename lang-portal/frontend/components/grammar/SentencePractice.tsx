@@ -170,7 +170,7 @@ export function SentencePractice({
   const example = examples[index] ?? examples[0]
   return (
     <div className="min-w-0 space-y-3">
-      <p className={styles.kicker} aria-live="polite">
+      <p className={styles.level} aria-live="polite">
         Sentence {index + 1} of {examples.length}
       </p>
       <Sentence key={example.id} example={example} shadow={shadow}>

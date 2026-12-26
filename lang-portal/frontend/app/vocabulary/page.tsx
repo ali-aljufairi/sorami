@@ -7,7 +7,7 @@ export const metadata = { title: "Vocabulary", robots: { index: false } }
 
 export default function VocabularyPage() {
   return (
-    <SubscriptionGate feature="Vocabulary Browser">
+    <SubscriptionGate feature="Vocabulary">
       <Suspense fallback={<LibraryLoading />}>
         <VocabularyBrowser />
       </Suspense>

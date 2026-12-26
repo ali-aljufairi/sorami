@@ -21,7 +21,8 @@ Works with Jellyfin 12.x once the matching Sorami website and plugin release are
    Include a configured base path and leave off `/web`. Select at least one library.
    Every eligible title in a selected library can be shared with the linked Sorami
    account. This selection is independent of individual Jellyfin user permissions.
-4. Run **Sync Sorami clips** under **Scheduled Tasks**, or wait for its daily run.
+4. Run **Sync Sorami clips** under **Scheduled Tasks**, or wait up to half an hour.
+5. In Sorami, open **Study → Clips** and choose your shows under **Shows to study**.
 
 ## Automatic anime clips
 
@@ -33,7 +34,7 @@ Animation genre or Japanese subtitles alone do not qualify a show.
 **Prepare locally before linking** allows preparation without an account token
 using subtitles or Private transcription. Clips stay on Jellyfin. Cloud
 transcription always requires a token. With local preparation enabled, the
-default triggers include server startup and the daily run. Check **Scheduled
+default triggers include server startup and the half-hourly run. Check **Scheduled
 Tasks** if you have customized the schedule. After entering a link token,
 run **Sync Sorami clips** to send the prepared lines immediately.
 
@@ -52,27 +53,36 @@ clocks if playback links expire immediately.
 
 ## Episodes without subtitles
 
-**Japanese speech transcription** starts at **Off**. The plugin uses full Japanese
+**Japanese speech transcription** starts at **Automatic**. The plugin uses full Japanese
 text subtitles first. Missing, unreadable, forced-only, image-only, unusable or
 significantly overlong tracks can fall back to speech. Tag the correct audio
 track as Japanese in Jellyfin. The plugin skips unlabelled audio.
 
-- **Private** uses the [local service](transcription/README.md) on the same host.
+- **Automatic** uses Sorami Cloud while it is on for this server in **Study → Clips**.
+  Otherwise it uses the local service if you enter its key.
+- **Always the local speech service** uses the [local service](transcription/README.md) on the same host.
   It never switches to cloud.
-- **Sorami Cloud** sends short audio samples to Sorami and Groq. Under **Study →
-  Clips**, choose **Review and enable** for this server and confirm. Select
-  **Sorami Cloud** in Jellyfin too. Basic or Pro access is required. Turn off
+- **Always Sorami Cloud** sends short audio samples and the matching English subtitles
+  to Sorami, Groq and OpenAI. Under **Study → Clips**, choose **Review and enable** for this
+  server and confirm. Sorami compares two transcripts and leaves out lines it cannot
+  confirm. Basic or Pro access is required. Turn off
   access in Sorami to stop new requests. Previously synced lines stay available.
 
 For subtitles from a different episode or cut, **Use speech even when Japanese
 subtitles are available** overrides the text track across all selected libraries.
 
-A pass transcribes at most three new items, using up to one 30-second sample per
+A pass takes chosen shows in turn. It transcribes at most eight new episodes with Sorami
+Cloud or three with the local service, using up to one 30-second sample per
 requested clip spread across each video. This generates selected quiz lines.
 Silent samples may yield no questions. Automatic transcripts can contain errors.
 Check the audio language, service key and permissions if the task fails.
 
-In **Study → Clips → Check transcripts**, play each automatic transcript to
+Turning on Sorami Cloud also replaces unchecked lines made earlier by the local service,
+including any you corrected by hand.
+
+Lines Sorami Cloud confirmed go straight into quizzes. Choose **Hide this clip** if one is
+wrong. Lines from the local service need your check. In **Study → Clips → Check
+transcripts**, play each automatic transcript to
 the end. Correct the Japanese and, if needed, edit or clear the English subtitle.
 Choose **Confirm for quizzes** only when you’re sure. Unchecked lines stay out
 of quizzes and reviews, including wrong-answer choices. Regular syncs preserve
@@ -107,7 +117,7 @@ requires a matching English subtitle.
 ```
 dotnet test Jellyfin.Plugin.Sorami.sln
 dotnet publish Jellyfin.Plugin.Sorami/Jellyfin.Plugin.Sorami.csproj -c Release -o build
-python3 scripts/package.py package --version 0.1.1 --dll build/Jellyfin.Plugin.Sorami.dll --out dist/sorami_0.1.1.zip
+python3 scripts/package.py package --version 0.2.0 --dll build/Jellyfin.Plugin.Sorami.dll --out dist/sorami_0.2.0.zip
 ```
 
 Releases come from the **Jellyfin plugin release** workflow, run by hand with a version.

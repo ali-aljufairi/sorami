@@ -11,7 +11,7 @@ async function privateClips(page) {
   await expect(button(page, "Start clips")).toBeEnabled()
   assert.equal((await clipReads()).filter((path) => path.endsWith("/library")).length, 1)
   await expect(page.getByRole("heading", { name: "Your media servers" })).toBeVisible()
-  await expect(page.getByText(/Private servers work/)).toBeVisible()
+  await expect(page.getByText(/Video stays on your server/)).toBeVisible()
   await inspect(page)
 
   const starts = () => page.evaluate(() => window.calls.filter((c) => c.path.endsWith("/clips/start")).length)
@@ -37,7 +37,7 @@ async function privateClips(page) {
   await expect(video).toBeVisible()
   assert.equal(await requests(), 3)
   await page.evaluate(() => window.selectFixtureAccount("alternate"))
-  await expect(page.getByRole("heading", { name: "No clips synced yet" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "No clips yet" })).toBeVisible()
   await expect(video).toHaveCount(0)
   await expect(page.getByText("First steps", { exact: false })).toHaveCount(0)
   await button(page, "Enter times manually").click()
@@ -70,14 +70,14 @@ async function wordQuestions(page) {
   await visit(page, "/study/clips")
   const picker = page.getByRole("combobox", { name: "Question", exact: true })
   await picker.selectOption("word_reading")
-  await expect(page.getByText(/written in kanji/)).toBeVisible()
+  await expect(picker).toHaveAccessibleDescription(/written in kanji/)
   await picker.selectOption("familiar")
-  await expect(page.getByText(/answered correctly in vocabulary/)).toBeVisible()
+  await expect(picker).toHaveAccessibleDescription(/answered correctly in vocabulary/)
   await button(page, "Start clips").click()
   await expect(page.getByRole("alert")).toContainText("No practiced words")
   await picker.selectOption("word_meaning")
   await expect(page.getByRole("alert")).toHaveCount(0)
-  await expect(page.getByText(/No English subtitles needed/)).toBeVisible()
+  await expect(picker).toHaveAccessibleDescription(/No English subtitles needed/)
   await inspect(page)
   await button(page, "Start clips").press("Enter")
   await expect(page.getByRole("heading", { name: "What does 「学校」 mean in English?" })).toBeVisible()
@@ -115,6 +115,18 @@ async function youtubeDiscovery(page) {
   await button(page, "More from Studio").click()
   await button(page, "Japanese stories").click()
   await button(page, "A walk to school").press("Enter")
+  await button(page, "Make clips").click()
+  await expect(page.getByText("4 clips saved")).toBeVisible()
+  await button(page, "Make more clips").click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.calls.filter((c) => c.path === "/api/youtube-clips").map((c) => c.body)),
+    )
+    .toEqual([
+      { video: "abcdefghijk", start_ms: 0, series: "Japanese stories" },
+      { video: "abcdefghijk", start_ms: 300000, series: "Japanese stories" },
+    ])
+  await button(page, "Choose a line yourself").click()
   await button(page, "Use last 8 seconds").click()
   await expect(page.getByText("Selected 0:35.5 to 0:43.5.")).toBeVisible()
   await expect(page.getByLabel("Collection (optional)")).toHaveValue("Japanese stories")
@@ -167,7 +179,7 @@ async function clipPlayback(page) {
   await page.keyboard.press("k")
   await expect.poll(() => video.evaluate((v) => v.paused)).toBe(true)
   const player = page.locator("main figure")
-  await expect(player.getByRole("button")).toHaveCount(2)
+  await expect(player.getByRole("button")).toHaveCount(3)
   await expect(player.locator("select,input,video[controls]")).toHaveCount(0)
   await button(page, "Play clip").click()
   await button(page, "Pause clip").click()
@@ -223,11 +235,53 @@ async function checkTranscript(page) {
     [{ japanese: "学校へ行く。", english: null, updated_at: "2026-05-01T00:00:00Z" }],
   )
   await page.evaluate(() => window.selectFixtureAccount("alternate"))
-  await expect(page.getByRole("heading", { name: "No clips synced yet" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "No clips yet" })).toBeVisible()
   await expect(page.getByText("All transcripts checked.")).toHaveCount(0)
 }
 
+async function chooseShows(page) {
+  await visit(page, "/study/clips")
+  const picker = page.getByRole("region", { name: "Shows to study" })
+  await expect(picker.getByRole("checkbox")).toHaveCount(10)
+  await expect(picker.getByRole("checkbox", { name: "Show 1 2 clips", exact: true })).toBeChecked()
+  await inspect(page)
+  await button(page, "Show all 12 shows").click()
+  await expect(picker.getByRole("checkbox")).toHaveCount(12)
+  await picker.getByRole("searchbox", { name: "Find a show" }).fill("show 12")
+  await expect(picker.getByRole("checkbox")).toHaveCount(1)
+  await picker.getByRole("checkbox", { name: "Show 12" }).press("Space")
+  await expect(picker.getByRole("checkbox", { name: "Show 12 Making clips" })).toBeChecked()
+  assert.deepEqual(
+    await page.evaluate(() => window.calls.filter((c) => c.method === "put").map((c) => [c.path, c.patch])),
+    [["/api/langportal/clips/shows/7/" + "c".repeat(32), { selected: true }]],
+  )
+  await page.evaluate(() => window.selectFixtureAccount("alternate"))
+  await expect(picker).toHaveCount(0)
+}
+
+async function hideClip(page) {
+  await visit(page, "/study/clips")
+  await button(page, "Start clips").click()
+  await button(page, "Hide this clip").click()
+  await expect(page.getByText("Won’t appear again")).toBeVisible()
+  assert.deepEqual(
+    await page.evaluate(() => window.calls.filter((c) => c.method === "put").map((c) => c.path)),
+    ["/api/langportal/clips/22/hidden"],
+  )
+}
+
+const shows = Array.from({ length: 12 }, (_, i) => ({
+  link_id: 7,
+  id: (i + 1).toString(16).repeat(32),
+  title: "Show " + (i + 1),
+  episodes: 12,
+  selected: i === 0,
+  clips: i === 0 ? 2 : 0,
+}))
+
 export const clipCases = [
+  ["learners choose which shows become clips", { plan: "pro", shows }, chooseShows],
+  ["a learner hides a clip with a wrong line", { plan: "pro" }, hideClip],
   ["clip transcript review before practice", { plan: "free", pendingClip: true }, checkTranscript],
   [
     "switching accounts clears study setup data before the first clip opens",
@@ -240,7 +294,7 @@ export const clipCases = [
       await page.evaluate(() => window.selectFixtureAccount("alternate"))
       await expect.poll(reads).toBe(2)
       await link(page, "Clips").click()
-      await expect(page.getByRole("heading", { name: "No clips synced yet" })).toBeVisible()
+      await expect(page.getByRole("heading", { name: "No clips yet" })).toBeVisible()
       assert.equal(await reads(), 2)
     },
   ],

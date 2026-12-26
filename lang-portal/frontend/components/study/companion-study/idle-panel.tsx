@@ -26,7 +26,6 @@ export function IdlePanel({
     <div className="grid grid-cols-1 gap-5 border-y border-border md:grid-cols-[43%_1fr] md:gap-10">
       <div className="flex min-w-0 items-center justify-between gap-2 bg-[var(--blue)] px-4 py-5 text-[var(--paper)] sm:px-7 md:flex-col-reverse md:justify-center md:gap-6 md:py-9 md:text-center">
         <div className="min-w-0 flex-1 wrap-anywhere md:flex-none" aria-live="polite">
-          <p className="text-sm font-semibold text-[var(--sun)] sm:text-base">Try saying</p>
           <p
             className="my-2 text-xl leading-relaxed font-semibold text-pretty sm:text-2xl lg:text-3xl [&_rt]:text-[length:max(0.75rem,0.53em)] [&_rt]:text-[var(--paper)]"
             lang="ja"
@@ -53,6 +52,7 @@ export function IdlePanel({
           {Object.values(ASSISTANTS).map((option) => (
             <label
               key={option.id}
+              title={option.description}
               className="group flex min-h-14 cursor-pointer items-center justify-between gap-3 border-b border-border py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-primary sm:py-3.5"
             >
               <input
@@ -67,7 +67,6 @@ export function IdlePanel({
                 <strong className="block font-semibold group-hover:text-primary sm:text-lg">
                   {option.name}
                 </strong>
-                <span className="mt-1 block text-sm text-muted-foreground">{option.description}</span>
               </span>
               {assistant.id === option.id && <Check aria-hidden className="size-5 shrink-0 text-primary" />}
             </label>
@@ -94,9 +93,7 @@ export function IdlePanel({
             </>
           )}
         </button>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Talk to an AI partner using your microphone. Your transcript is saved when the call ends.
-        </p>
+        <p className="mt-3 text-sm text-muted-foreground">Your transcript is saved when the call ends.</p>
       </div>
     </div>
   )

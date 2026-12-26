@@ -29,7 +29,7 @@ api.add_middleware(
     allow_headers=["*"],
 )
 
-# Handlers that call OCR, Groq or the Go API are plain functions, so FastAPI runs them
+# Handlers that call OCR, OpenAI or the Go API are plain functions, so FastAPI runs them
 # in its thread pool and one slow request does not hold up the others.
 japanese_app = JapaneseApp()
 

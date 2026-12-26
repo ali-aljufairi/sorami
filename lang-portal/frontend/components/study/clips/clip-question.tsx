@@ -107,13 +107,11 @@ export function ClipQuestionView({
                 <li className="border-t border-border" key={i}>
                   <button
                     type="button"
-                    className={`group flex min-h-16 w-full items-center gap-3 border-l-[3px] px-2 py-3 text-left enabled:hover:bg-secondary enabled:hover:text-primary @min-[880px]:min-h-[clamp(5rem,6.6cqw,7.5rem)] @min-[880px]:gap-4 @min-[880px]:px-3 ${good ? "border-[var(--success)] bg-[var(--success)]/5 text-[var(--success)]" : wrong ? "border-destructive bg-destructive/5 text-destructive" : "border-transparent enabled:hover:border-primary"}`}
+                    className={`group flex min-h-16 w-full items-center gap-3 px-2 py-3 text-left enabled:hover:bg-secondary enabled:hover:text-primary @min-[880px]:min-h-[clamp(5rem,6.6cqw,7.5rem)] @min-[880px]:gap-4 @min-[880px]:px-3 ${good ? "text-[var(--success)]" : wrong ? "text-destructive" : ""}`}
                     disabled={answered}
                     onClick={() => pick(i)}
                   >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-sm border border-border bg-background text-sm font-semibold tabular-nums group-enabled:group-hover:border-primary">
-                      {i + 1}
-                    </span>
+                    <span className="w-5 shrink-0 text-sm font-semibold tabular-nums">{i + 1}</span>
                     <span
                       lang={ja ? "ja" : "en"}
                       className="min-w-0 flex-1 text-[clamp(1.1rem,1.55cqw,1.65rem)] leading-relaxed font-medium wrap-anywhere"

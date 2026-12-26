@@ -16,6 +16,7 @@ import { Results } from "../practice/results"
 import type { Prompt } from "../practice/session"
 import { TranscriptReview } from "./transcript-review"
 import { MediaServers } from "./media-servers"
+import { ShowPicker } from "./show-picker"
 import { YouTubeMoments } from "./youtube-moments"
 
 type Run = { id: number; prompts: Prompt[] }
@@ -230,7 +231,7 @@ function ClipSession({ userId }: { userId: string }) {
           tabIndex={-1}
           className="mt-1 mb-3 text-3xl font-bold tracking-tight outline-none sm:mb-7 sm:text-4xl"
         >
-          Clips from your shows
+          Clips
         </h1>
       </div>
       {!run && library.data && <TranscriptReview userId={userId} pending={library.data.pending ?? 0} />}
@@ -241,10 +242,9 @@ function ClipSession({ userId }: { userId: string }) {
           <p role="alert">Couldn’t load your clips. Check your connection and try again.</p>
         ) : !library.data?.total && library.data?.pending ? null : !library.data?.total ? (
           <section className="max-w-2xl space-y-2 border-t border-border py-6">
-            <h2 className="text-xl font-semibold">No clips synced yet</h2>
+            <h2 className="text-xl font-semibold">No clips yet</h2>
             <p className="text-muted-foreground">
-              Link Jellyfin below to generate clips automatically from your episodes. The plugin uses Japanese
-              subtitles or optional speech transcription. You can also search for YouTube playlists below.
+              Choose a show, link a Jellyfin server or save a line from YouTube.
             </p>
           </section>
         ) : (
@@ -255,10 +255,6 @@ function ClipSession({ userId }: { userId: string }) {
               launch()
             }}
           >
-            <p className="text-muted-foreground">
-              {library.data.total} {library.data.total === 1 ? "clip" : "clips"} from {shows.length}{" "}
-              {shows.length === 1 ? "show" : "shows"}, {library.data.due} due for review.
-            </p>
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
               <label className={label}>
                 Show
@@ -267,7 +263,7 @@ function ClipSession({ userId }: { userId: string }) {
                   value={draft.series}
                   onChange={(event) => setDraft({ ...draft, series: event.target.value })}
                 >
-                  <option value="">All shows</option>
+                  <option value="">All shows ({library.data.total})</option>
                   {shows.map((show) => (
                     <option key={show.title} value={show.title}>
                       {show.title} ({show.clips})
@@ -280,7 +276,7 @@ function ClipSession({ userId }: { userId: string }) {
                 <select
                   className={control}
                   value={draft.type}
-                  aria-describedby="clip-question-hint"
+                  title={hints[draft.type]}
                   onChange={(event) => {
                     start.reset()
                     setDraft({ ...draft, type: event.target.value as ClipQuestionType })
@@ -314,12 +310,9 @@ function ClipSession({ userId }: { userId: string }) {
                   checked={draft.due}
                   onChange={(event) => setDraft({ ...draft, due: event.target.checked })}
                 />
-                Only clips due for review
+                Only clips due for review ({chosen?.due ?? library.data.due})
               </label>
             </div>
-            <p id="clip-question-hint" className="text-sm text-muted-foreground" aria-live="polite">
-              {hints[draft.type]}
-            </p>
             {start.error && (
               <p role="alert">
                 {start.error instanceof ClipSetError
@@ -382,6 +375,7 @@ function ClipSession({ userId }: { userId: string }) {
           onSettings={reset}
         />
       )}
+      {!run ? <ShowPicker userId={userId} /> : null}
       {!run ? <MediaServers userId={userId} /> : null}
       {!run ? <YouTubeMoments userId={userId} /> : null}
     </div>

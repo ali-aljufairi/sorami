@@ -24,7 +24,7 @@ import { useQuickStats } from "@/hooks/api/useDashboard"
 import { useSubscription } from "@/components/subscription/subscription-gate"
 import { useStudyCardOrderStore } from "@/stores/study-card-order-store"
 import { canPrefetchStudy, StudyLink, SessionButton } from "./study-link"
-import { shortcutLimit, useStudyShortcuts } from "@/stores/study-shortcuts"
+import { useStudyShortcuts } from "@/stores/study-shortcuts"
 import { StudyShortcuts } from "./shortcuts"
 import styles from "./hub.module.css"
 import type { StudyOption } from "./constants"
@@ -225,16 +225,12 @@ export function StudySessionHub() {
               <>
                 You have{" "}
                 <span className="text-[var(--sun)]">
-                  {due} {due === 1 ? "review" : "reviews"}.
+                  {due} {due === 1 ? "review" : "reviews"}
                 </span>
-              </>
-            ) : hasActiveSubscription ? (
-              <>
-                Time to <span className="text-[var(--sun)]">practice.</span>
               </>
             ) : (
               <>
-                Your first <span className="text-[var(--sun)]">Japanese words.</span>
+                Study <span className="text-[var(--sun)]">Japanese</span>
               </>
             )}
           </h1>
@@ -263,7 +259,7 @@ export function StudySessionHub() {
           </h2>
           <div className={styles.actions}>
             {editing && (
-              <button type="button" onClick={resetOrder}>
+              <button type="button" title="Restore categories" onClick={resetOrder}>
                 <RotateCcw size={16} />
                 Reset
               </button>
@@ -282,9 +278,14 @@ export function StudySessionHub() {
               {editing ? "Done" : <span className={styles.reorder}>Reorder</span>}
             </button>
             {!editing && isSignedIn ? (
-              <StudyLink eager href="/study/clips">
-                Clips <ArrowRight size={16} aria-hidden />
-              </StudyLink>
+              <>
+                <StudyLink href="/study/level-test">
+                  Level test <ArrowRight size={16} aria-hidden />
+                </StudyLink>
+                <StudyLink eager href="/study/clips">
+                  Clips <ArrowRight size={16} aria-hidden />
+                </StudyLink>
+              </>
             ) : null}
             {!editing && (
               <StudyLink href="/study/courses">
@@ -299,14 +300,6 @@ export function StudySessionHub() {
             <Link href="/pricing" className="font-semibold text-primary underline underline-offset-4">
               See plans
             </Link>
-          </p>
-        )}
-        {(editing || customized) && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            A custom order shows activities in one list.{" "}
-            {editing
-              ? "Choose Reset and then Done to restore categories."
-              : "To restore categories, choose Reorder, Reset, then Done."}
           </p>
         )}
         {!editing && (
@@ -326,11 +319,6 @@ export function StudySessionHub() {
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
-        {full && !editing && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {shortcutLimit} pinned. Unpin one to add another.
-          </p>
-        )}
         {!editing && !filter.key && !customized ? (
           <div className={styles.grouped}>
             <div>{category("Read & review", [...groups[1].types, "word-builder"])}</div>

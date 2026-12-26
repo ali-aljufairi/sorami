@@ -97,19 +97,19 @@ const sections = [
           </li>
         </ul>
         <p>
-          When you send a question to Ask Mochi, Sorami shares it with OpenAI along with recent conversation,
-          the page name, navigation layout, pinned and recently opened activities, JLPT level, daily review
-          goal, language and translation preferences. You choose whether to include the current exercise.
-          Mochi can look up dictionary entries, grammar, matching saved words, study progress, due reviews,
-          recent scores and recently studied grammar to answer you. Mochi cannot change your progress. The
-          page finder runs locally.
+          When you send a question to Mochi, Sorami shares it with OpenAI along with recent conversation, the
+          page name, navigation layout, pinned and recently opened activities, JLPT level, daily review goal,
+          language and translation preferences. You choose whether to include the current exercise. Mochi can
+          look up dictionary entries, grammar, matching saved words, study progress, due reviews, recent
+          scores and recently studied grammar to answer you. Mochi cannot change your progress. The page
+          finder runs locally.
         </p>
         <p>
           Learning history shows saved activity totals for 30 days and up to five recently practiced
           dictionary entries with repeated mistakes. When you turn on summary sharing in Today → Learning
-          history, your next questions on this browser include these totals and terms for Ask Mochi (OpenAI)
-          and Chat tutor (Groq). The summary excludes conversations, transcripts, titles and media. You can
-          stop sharing it at any time without deleting your progress.
+          history, your next questions on this browser include these totals and terms for Mochi (OpenAI). The
+          summary excludes conversations, transcripts, titles and media. You can stop sharing it at any time
+          without deleting your progress.
         </p>
         <p>
           If you turn on Natural pronunciation in Learning preferences, Sorami sends the Japanese text you
@@ -123,17 +123,18 @@ const sections = [
           account.
         </p>
         <p>
-          When you link Jellyfin, Sorami stores selected lines, titles, timings, clip links and quiz progress.
-          Your device plays clips directly from Jellyfin. Private transcription processes audio on the
-          Jellyfin host. If you and the server administrator enable cloud transcription, Sorami sends short
-          audio samples to Groq to recognize Japanese speech. You can turn off cloud transcription for each
-          server in Study → Clips.
+          When you link Jellyfin, Sorami stores the names of your shows, selected lines, titles, timings, clip
+          links and quiz progress. Your device plays clips directly from Jellyfin. Private transcription
+          processes audio on the Jellyfin host. If you turn on cloud transcription, Jellyfin sends short audio
+          samples and the matching English subtitles to Sorami, which uses Groq to recognize Japanese speech
+          and OpenAI to check the text. You can turn off cloud transcription for each server in Study → Clips.
         </p>
         <p>
           Sorami uses YouTube API Services to look up public playlists, channels and videos. Your search terms
           and the identifiers you choose go to YouTube. Opening a video loads the YouTube player on your
           device. Sorami reads subtitle files on your device and stores only the moments you choose to save,
-          including their text, timing and video ID. You can remove them in Study → Clips. See the{" "}
+          including their text, timing and video ID. When you choose Make clips, Sorami sends the public video
+          link to Google Gemini to find spoken lines. You can remove them in Study → Clips. See the{" "}
           <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
         </p>
         <p>These third parties have their own privacy policies governing the use of your information.</p>

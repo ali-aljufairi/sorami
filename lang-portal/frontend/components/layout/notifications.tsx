@@ -4,7 +4,7 @@ import { useState } from "react"
 import { ArrowRight, Bell, CalendarClock, CircleCheck, Repeat2 } from "lucide-react"
 import { StudyLink } from "@/components/study-session/study-link"
 import { useSubscription } from "@/components/subscription/subscription-gate"
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useQuickStats } from "@/hooks/api/useDashboard"
 import { useUserSettings } from "@/hooks/api/useUserSettings"
 import { reviewPath } from "@/components/dashboard/dashboard-data"
@@ -12,7 +12,7 @@ import { reviewPath } from "@/components/dashboard/dashboard-data"
 export function Notifications({ onNavigate }: { onNavigate: () => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setOpen} modal={false}>
       <DialogTrigger asChild>
         <button type="button" title="Notifications" aria-label="Notifications">
           <Bell size={19} aria-hidden />
@@ -20,11 +20,10 @@ export function Notifications({ onNavigate }: { onNavigate: () => void }) {
       </DialogTrigger>
       {open && (
         <DialogContent
-          className="max-h-[90dvh] w-[min(26rem,92vw)] overflow-y-auto rounded-none sm:rounded-none"
-          overlayClassName="bg-black/35"
+          aria-describedby={undefined}
+          className="top-[62px] right-0 left-auto max-h-[calc(100dvh-62px)] w-[min(26rem,100vw)] translate-x-0 translate-y-0 overflow-y-auto rounded-none data-[state=open]:animate-none sm:rounded-none max-sm:top-[58px]"
         >
           <DialogTitle className="pr-8 text-2xl">Notifications</DialogTitle>
-          <DialogDescription>Review reminders and daily goal updates</DialogDescription>
           <Updates
             navigate={() => {
               setOpen(false)
@@ -66,9 +65,12 @@ function Updates({ navigate }: { navigate: () => void }) {
   if (due) {
     notices.push({
       Icon: Repeat2,
-      title: due === 1 ? "1 review is due" : due.toLocaleString("en") + " reviews are due",
+      title: hasActiveSubscription
+        ? due === 1
+          ? "1 review is due"
+          : due.toLocaleString("en") + " reviews are due"
+        : `Choose a plan to review ${due === 1 ? "1 item" : due.toLocaleString("en") + " items"}`,
       href: hasActiveSubscription ? (reviewPath(due, review_counts) ?? "/srs-review") : "/pricing",
-      action: hasActiveSubscription ? "Open review" : "See plans for spaced review",
     })
   } else if (upcoming) {
     notices.push({
@@ -76,7 +78,6 @@ function Updates({ navigate }: { navigate: () => void }) {
       title:
         (upcoming === 1 ? "1 review" : upcoming.toLocaleString("en") + " reviews") + " in the next 24 hours",
       href: "/dashboard",
-      action: "View study plan",
     })
   }
   if (completed !== undefined && completed >= target) {
@@ -84,20 +85,16 @@ function Updates({ navigate }: { navigate: () => void }) {
       Icon: CircleCheck,
       title: "Daily review goal reached",
       href: "/dashboard",
-      action: "View today’s progress",
     })
   }
-  if (!notices.length) return <p role="status">You’re all caught up. No notifications right now.</p>
+  if (!notices.length) return <p role="status">No notifications right now</p>
   return (
     <ul>
-      {notices.map(({ Icon, title, href, action }) => (
+      {notices.map(({ Icon, title, href }) => (
         <li key={title} className="border-t">
           <StudyLink href={href} onNavigate={navigate} className="flex items-center gap-3 py-4">
             <Icon size={22} className="shrink-0 text-primary" aria-hidden />
-            <span className="flex-1 font-semibold">
-              {title}
-              <span className="block text-sm font-medium text-primary">{action}</span>
-            </span>
+            <span className="flex-1 font-semibold">{title}</span>
             <ArrowRight size={18} aria-hidden />
           </StudyLink>
         </li>

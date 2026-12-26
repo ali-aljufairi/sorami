@@ -3,13 +3,20 @@
 import { useSession } from "@clerk/nextjs"
 import { ApiError } from "@/lib/api-client"
 
-export function tutorFetch(getToken: () => Promise<string | null>): typeof fetch {
+export function sessionFetch(getToken: () => Promise<string | null>): typeof fetch {
   return async (url, init) => {
     const token = await getToken()
-    if (!token) throw new ApiError("Sign in again to continue.", { status: 401 })
+    if (!token) return new Response(null, { status: 401 })
     const headers = new Headers(init?.headers)
     headers.set("Authorization", `Bearer ${token}`)
-    const response = await fetch(url, { ...init, headers, credentials: "omit", redirect: "error" })
+    return fetch(url, { ...init, headers, credentials: "omit", redirect: "error" })
+  }
+}
+
+export function tutorFetch(getToken: () => Promise<string | null>): typeof fetch {
+  const request = sessionFetch(getToken)
+  return async (url, init) => {
+    const response = await request(url, init)
     if (!response.ok) {
       const status = response.status
       if (status === 401) throw new ApiError("Your session expired. Sign in again to continue.", { status })
