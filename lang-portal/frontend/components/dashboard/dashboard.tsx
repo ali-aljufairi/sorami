@@ -84,7 +84,6 @@ function Overview({ name }: { name: string | null }) {
   const recorded = reviews?.reviews_completed_today
   const count = reviews?.daily_review_progress
   const day = reviews?.calendar?.today
-  const streak = stats.data?.study_streak_days
   const last = items?.[0]
   const firstVisit =
     words === 0 &&
@@ -175,18 +174,12 @@ function Overview({ name }: { name: string | null }) {
             <span>
               <strong>
                 {target ? "Daily review goal" : "Learning preferences"}
-                {level ? (
-                  <>
-                    {" for "}
-                    <span>{`JLPT N${level}`}</span>
-                  </>
-                ) : null}
+                {level ? <span className="ml-2">{`JLPT N${level}`}</span> : null}
               </strong>
               <span className="block">
                 {dailyReviewGoal(target, count ?? recorded)}
                 {count !== undefined && count !== recorded && " (adjusted)"}
               </span>
-              {!!streak && <span className="block">{streak.toLocaleString("en")} day streak</span>}
               {day && isCount(recorded) && isCount(count) && (
                 <DailyProgress key={day + "/" + recorded} day={day} recorded={recorded} count={count} />
               )}
@@ -208,6 +201,7 @@ function Overview({ name }: { name: string | null }) {
             <ChartNoAxesColumn aria-hidden="true" />
             <span>
               <strong>Learning history</strong>
+              {stats.data && <span>{stats.data.study_streak_days.toLocaleString("en")}-day streak</span>}
             </span>
             <span className={styles.rowLink}>
               <ArrowRight aria-hidden="true" />
@@ -217,14 +211,16 @@ function Overview({ name }: { name: string | null }) {
             <BookOpen aria-hidden="true" />
             <span>
               <strong>{hasActiveSubscription ? "Vocabulary" : "Course vocabulary"}</strong>
-              {available && words !== undefined && (
+              {available && words !== undefined ? (
                 <>
                   <span>
                     {words.toLocaleString("en")} of {available.toLocaleString("en")} words studied
                   </span>
                   <progress value={words} max={available} aria-label="Lifetime vocabulary coverage" />
                 </>
-              )}
+              ) : words !== undefined ? (
+                <span>{words.toLocaleString("en")} words studied</span>
+              ) : null}
             </span>
             <span className={styles.rowLink}>
               <ArrowRight aria-hidden="true" />
@@ -235,7 +231,6 @@ function Overview({ name }: { name: string | null }) {
               <Repeat2 aria-hidden="true" />
               <span>
                 <strong>Spaced review</strong>
-                <span>{due === 1 ? "One item due" : `${due?.toLocaleString("en")} items due`}</span>
               </span>
               <span className={styles.rowLink}>
                 <ArrowRight aria-hidden="true" />
@@ -248,7 +243,7 @@ function Overview({ name }: { name: string | null }) {
                 <strong>Spaced review</strong>
                 <span>
                   {!hasActiveSubscription
-                    ? "Reviewing saved items requires a paid plan."
+                    ? `${due === undefined ? "" : due.toLocaleString("en") + " due. "}Reviewing saved items requires a paid plan.`
                     : due === 0
                       ? "Nothing due right now"
                       : stats.isLoading

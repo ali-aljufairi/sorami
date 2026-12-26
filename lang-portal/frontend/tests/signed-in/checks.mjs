@@ -73,6 +73,8 @@ async function dashboard(page) {
   await visit(page, "/dashboard")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hello, Aki!")
   await expect(page.getByText("7 of 15 reviews today")).toBeVisible()
+  await expect(page.getByText("1-day streak")).toBeVisible()
+  await expect(page.getByText("14 of 100 words studied")).toBeVisible()
   await expect(link(page, "Review now")).toHaveAttribute("href", "/srs-review")
   await expect(page.getByText("4/5 correct")).toHaveCount(4)
   assert.equal(await page.evaluate(() => window.calls.some((c) => c.path.includes("/history?"))), false)
@@ -161,7 +163,7 @@ async function study(page, scenario) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible()
   }
   for (const [name, count] of [
-    ["Read & review", 5],
+    ["JLPT", 4],
     ["Speak & write", 3],
     ["Get help", 2],
     ["All", 10],
@@ -209,6 +211,10 @@ async function study(page, scenario) {
   await expect(first).toHaveAttribute("data-study-type", "words")
   await expect(page.getByRole("heading", { name: "Read & review" })).toBeVisible()
   await button(page, "Get help").click()
+  await expect(page).toHaveURL(origin + "/study?group=help")
+  await page.reload()
+  await expect(button(page, "Get help")).toHaveAttribute("aria-pressed", "true")
+  await expect(rows).toHaveCount(2)
   const tutor = page.locator("#study-card-chat").getByRole("button", { name: /^Chat with Mochi/ })
   await tutor.focus()
   const prepared = await page.evaluate(() => window.warmedStudyRoutes.at(-1))

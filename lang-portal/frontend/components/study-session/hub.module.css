@@ -85,8 +85,6 @@
   font-size: clamp(19px, 2.5cqw, 24px);
   font-weight: 630;
   letter-spacing: -0.025em;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
 }
 .entry {
   border-bottom: 1px solid var(--border);

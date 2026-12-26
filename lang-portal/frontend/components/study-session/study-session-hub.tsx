@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { LearnerMochi } from "@/components/coach/mochi-rewards"
 import { useSearchParams } from "next/navigation"
-import { useUrlChoice } from "@/hooks/use-url-choice"
 import { useAuth } from "@clerk/nextjs"
 import {
   ArrowDown,
@@ -30,13 +29,11 @@ import { StudyShortcuts } from "./shortcuts"
 import styles from "./hub.module.css"
 import type { StudyOption } from "./constants"
 
-const filters = ["all", "read", "speak", "help"] as const
-const groupNames = ["All", "Read & review", "Speak & write", "Get help"]
 const groups = [
-  [],
-  ["words", "kanji", "reading", "grammar", "word-builder"],
-  ["drawing", "speech", "companion-study"],
-  ["chat", "agent"],
+  { key: "", name: "All", types: [] },
+  { key: "jlpt", name: "JLPT", types: ["words", "kanji", "reading", "grammar"] },
+  { key: "speak-write", name: "Speak & write", types: ["drawing", "speech", "companion-study"] },
+  { key: "help", name: "Get help", types: ["chat", "agent"] },
 ]
 
 export function StudySessionHub() {
@@ -55,12 +52,12 @@ export function StudySessionHub() {
   const review = isSignedIn && hasActiveSubscription && due > 0
   const { options, customized, setCardOrder, resetOrder } = useStudyCardOrderStore()
   const { pinned, toggle, full } = useStudyShortcuts()
-  const tourStep = useSearchParams().get("tour")
-  const [show, setShow] = useUrlChoice("show", filters)
-  const selected = filters.indexOf(show)
+  const params = useSearchParams()
+  const tourStep = params.get("tour")
+  const selected = groups.find((group) => group.key === params.get("group")) ?? groups[0]
   const filter =
-    tourStep && options.some((o) => o.type === tourStep) && !groups[selected].includes(tourStep)
-      ? 0
+    tourStep && options.some((o) => o.type === tourStep) && !selected.types.includes(tourStep)
+      ? groups[0]
       : selected
   const [editing, setEditing] = useState(false)
   const [announcement, setAnnouncement] = useState("")
@@ -78,6 +75,13 @@ export function StudySessionHub() {
     next?.focus()
   }, [announcement])
 
+  function setFilter(key: string) {
+    const url = new URL(window.location.href)
+    if (key) url.searchParams.set("group", key)
+    else url.searchParams.delete("group")
+    window.history.replaceState(null, "", url)
+  }
+
   function move(from: number, to: number) {
     if (from === to || !options[from] || !options[to]) return
     const order = options.map((option) => option.type)
@@ -94,10 +98,9 @@ export function StudySessionHub() {
     const body = (
       <>
         <Icon size={23} strokeWidth={1.8} aria-hidden />
-        <span>
-          <strong>{title}</strong>
-        </span>
-        {!editing && !isSignedIn && <ArrowRight className={styles.arrow} size={18} aria-hidden />}
+        <strong title={option.description}>{title}</strong>
+        <span className="sr-only">{option.description}</span>
+        {!editing && <ArrowRight className={styles.arrow} size={18} aria-hidden />}
       </>
     )
     return (
@@ -121,7 +124,6 @@ export function StudySessionHub() {
           <>
             <div
               className={styles.row}
-              title={option.description}
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", type)
@@ -167,14 +169,13 @@ export function StudySessionHub() {
         ) : (
           <>
             {option.session ? (
-              <SessionButton key={type} type={type} title={option.description} className={styles.row}>
+              <SessionButton key={type} type={type} className={styles.row}>
                 {body}
               </SessionButton>
             ) : (
               <StudyLink
-                eager={!!isSignedIn && groups[1].includes(type)}
+                eager={!!isSignedIn && groups[1].types.includes(type)}
                 className={styles.row}
-                title={option.description}
                 href={`/study/${type}`}
               >
                 {body}
@@ -269,7 +270,7 @@ export function StudySessionHub() {
               title={editing ? "Done" : "Reorder"}
               aria-pressed={editing}
               onClick={() => {
-                setShow("all")
+                setFilter("")
                 setEditing(!editing)
               }}
             >
@@ -303,12 +304,12 @@ export function StudySessionHub() {
         )}
         {!editing && (
           <div className={styles.filters} role="group" aria-label="Filter activities">
-            {groupNames.map((name, index) => (
+            {groups.map(({ key, name }) => (
               <button
                 type="button"
-                key={name}
-                onClick={() => setShow(filters[index])}
-                aria-pressed={filter === index}
+                key={key}
+                onClick={() => setFilter(key)}
+                aria-pressed={filter.key === key}
               >
                 {name}
               </button>
@@ -318,17 +319,19 @@ export function StudySessionHub() {
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
-        {!editing && !filter && !customized ? (
+        {!editing && !filter.key && !customized ? (
           <div className={styles.grouped}>
-            <div>{category(groupNames[1], groups[1])}</div>
+            <div>{category("Read & review", [...groups[1].types, "word-builder"])}</div>
             <div>
-              {category(groupNames[2], groups[2])}
-              {category(groupNames[3], groups[3])}
+              {category(groups[2].name, groups[2].types)}
+              {category(groups[3].name, groups[3].types)}
             </div>
           </div>
         ) : (
           <ol className={styles.flat}>
-            {options.filter((option) => !filter || groups[filter].includes(option.type)).map(item)}
+            {options
+              .filter((option) => editing || !filter.key || filter.types.includes(option.type))
+              .map(item)}
           </ol>
         )}
       </section>
