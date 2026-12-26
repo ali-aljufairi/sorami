@@ -15,10 +15,12 @@ export function useSessionProps(sessionId: string) {
 export function SessionLayout({
   title,
   workspace = false,
+  actions,
   children,
 }: {
   title: string
   workspace?: boolean
+  actions?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -50,6 +52,7 @@ export function SessionLayout({
           >
             {title}
           </h1>
+          {actions && <div className="ml-auto flex">{actions}</div>}
         </div>
         {children}
       </div>

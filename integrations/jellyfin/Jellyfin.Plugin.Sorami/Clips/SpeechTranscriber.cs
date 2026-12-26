@@ -16,14 +16,23 @@ public sealed record SpeechSettings(Uri Endpoint, string Token, bool Cloud, bool
         return config.TranscriptionMode switch
         {
             "Off" or "" or null => null,
-            "Private" when key.Length == 64 && key.All(char.IsAsciiHexDigitLower) =>
+            "Auto" when key.Length == 0 => null,
+            "Private" or "Auto" when key.Length == 64 && key.All(char.IsAsciiHexDigitLower) =>
                 new(new Uri("http://127.0.0.1:8765/transcribe"), key, false, config.PreferSpeech),
-            "Private" => throw new InvalidOperationException("Enter the 64-character lowercase hex key for the private speech service."),
-            "Cloud" when syncUrl.Scheme == Uri.UriSchemeHttps =>
-                new(new Uri(syncUrl, "transcribe"), linkToken, true, config.PreferSpeech),
-            _ => throw new InvalidOperationException("Choose Off, Private, or Sorami Cloud with an HTTPS Sorami address."),
+            "Private" or "Auto" => throw new InvalidOperationException("Enter the 64-character lowercase hex key for the private speech service."),
+            "Cloud" when syncUrl.Scheme == Uri.UriSchemeHttps => ThroughSorami(config, syncUrl, linkToken),
+            _ => throw new InvalidOperationException("Choose Automatic, Off, Private, or Sorami Cloud with an HTTPS Sorami address."),
         };
     }
+
+    /// <summary>In automatic mode the learner's switch in Sorami decides whether this destination is used.</summary>
+    internal static SpeechSettings? OnConsent(PluginConfiguration config, Uri syncUrl, string linkToken) =>
+        config.TranscriptionMode == "Auto" && linkToken.Length > 0 && syncUrl.Scheme == Uri.UriSchemeHttps
+            ? ThroughSorami(config, syncUrl, linkToken)
+            : null;
+
+    private static SpeechSettings ThroughSorami(PluginConfiguration config, Uri syncUrl, string linkToken) =>
+        new(new Uri(syncUrl, "transcribe"), linkToken, true, config.PreferSpeech);
 
     public override string ToString() => Cloud ? "Sorami Cloud" : "Private";
 }
@@ -43,7 +52,8 @@ public sealed class SpeechTranscriber(IHttpClientFactory clients, Func<string> f
     private sealed record Segment(
         [property: JsonPropertyName("start_ms")] int StartMs,
         [property: JsonPropertyName("end_ms")] int EndMs,
-        [property: JsonPropertyName("text")] string? Text);
+        [property: JsonPropertyName("text")] string? Text,
+        [property: JsonPropertyName("alternative")] string? Alternative = null);
 
     private sealed record Transcript(IReadOnlyList<Segment>? Segments);
 
@@ -115,7 +125,7 @@ public sealed class SpeechTranscriber(IHttpClientFactory clients, Func<string> f
                 continue;
             }
 
-            cues.Add(new Cue(start + line.StartMs, start + line.EndMs, line.Text));
+            cues.Add(new Cue(start + line.StartMs, start + line.EndMs, line.Text, line.Alternative));
         }
 
         return cues;

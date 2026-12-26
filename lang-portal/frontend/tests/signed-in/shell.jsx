@@ -20,12 +20,19 @@ let account = {
   isLoaded: true,
   userId: user?.id,
   sessionId: user ? "session-" + user.id : null,
-  getToken: async () => null,
+  session: user && { id: "session-" + user.id },
+  getToken: async () => "fixture-token",
   has: (request) => plan === request.plan,
 }
 window.selectFixtureAccount = (id) => {
   window.scenario.userId = id
-  account = { ...account, sessionId: "session-" + id, userId: id, user: { ...user, id } }
+  account = {
+    ...account,
+    session: { id: "session-" + id },
+    sessionId: "session-" + id,
+    userId: id,
+    user: { ...user, id },
+  }
   dispatchEvent(new Event("fixture-account"))
 }
 function subscribeAccount(change) {
@@ -38,7 +45,10 @@ export const useClerk = useUser
 export function useSession() {
   const { user, isLoaded } = useUser()
   if (window.scenario.delaySession) return { isLoaded: false, session: undefined }
-  return { isLoaded, session: user && { id: "session-" + user.id, user, getToken: async () => null } }
+  return {
+    isLoaded,
+    session: user && { id: "session-" + user.id, user, getToken: async () => "fixture-token" },
+  }
 }
 export const useSubscription = () => ({ data: null, isLoading: false })
 export const UserButton = () => (
@@ -131,7 +141,9 @@ export function Link({ href, replace, onClick, onNavigate, prefetch: _prefetch, 
         onClick?.(event)
         if (event.defaultPrevented || !href.startsWith("/") || event.metaKey || event.ctrlKey) return
         event.preventDefault()
-        onNavigate?.()
+        let cancelled = false
+        onNavigate?.({ preventDefault: () => (cancelled = true) })
+        if (cancelled) return
         if (replace) router.replace(href)
         else router.push(href)
       }}

@@ -103,16 +103,13 @@
 .example {
   display: grid;
   align-items: start;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem clamp(0.65rem, 1.6vw, 1.4rem);
 }
 .example + .example {
   margin-top: 1.35rem;
   padding-top: 1.35rem;
   border-top: 1px solid var(--border);
-}
-.example > span {
-  margin-top: 0.78rem;
 }
 .sentence {
   font-size: clamp(1.15rem, 1.8vw, 1.65rem);
@@ -143,13 +140,5 @@
   }
   .switches {
     margin: 0;
-  }
-}
-@media (max-width: 30rem) {
-  .example > span {
-    display: none;
-  }
-  .example {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
 }

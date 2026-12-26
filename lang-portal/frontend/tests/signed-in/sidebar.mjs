@@ -23,7 +23,7 @@ const libraryLinks = {
   "Free lessons": "/learn",
 }
 const tools = {
-  "Chat tutor": "chat",
+  "Chat with Mochi": "chat",
   Handwriting: "drawing",
   "Study planner": "agent",
   "Speak and describe": "speech",
@@ -174,7 +174,7 @@ async function compactNavigation(page) {
   await checkRail()
   await practice.hover()
   await openSection("Tutor & tools")
-  await button(group(page, "Tutor & tools"), "Chat tutor").click()
+  await button(group(page, "Tutor & tools"), "Chat with Mochi").click()
   await expect(page).toHaveURL(/\/study\/chat\/chat-[\da-f-]{36}$/)
   await leave()
   await checkRail()
@@ -348,7 +348,7 @@ async function launchTools(page) {
   await visit(page, "/study")
   await show(page)
   const nav = navigation(page)
-  await button(page, "Pin Chat tutor").click()
+  await button(page, "Pin Chat with Mochi").click()
   if (!phone(page)) {
     await expect(button(nav, "Pinned")).toHaveAttribute("aria-expanded", "false")
     await button(nav, "Pinned").click()
@@ -386,7 +386,7 @@ async function launchTools(page) {
     }
     await link(nav, "Study").click()
   }
-  await expectShortcuts(page, ["Chat tutor"], ["Conversation", "Speak and describe", "Study planner"])
+  await expectShortcuts(page, ["Chat with Mochi"], ["Conversation", "Speak and describe", "Study planner"])
 }
 
 async function pins(page) {

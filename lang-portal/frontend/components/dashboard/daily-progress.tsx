@@ -51,7 +51,7 @@ export function DailyProgress({ day, recorded, count }: Progress) {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="min-h-11 text-sm font-semibold text-primary underline underline-offset-4"
+          className="relative z-10 min-h-11 text-sm font-semibold text-primary underline underline-offset-4"
         >
           Adjust today’s count
         </button>

@@ -86,7 +86,6 @@
 
 .tab[data-state="active"] {
   border-color: currentColor;
-  font-weight: 665;
 }
 
 .tabs,
@@ -230,7 +229,7 @@
 
 .page [role="switch"] {
   justify-self: end;
-  border-radius: 3px;
+  border-radius: var(--radius);
 }
 
 .page [role="switch"] > span {

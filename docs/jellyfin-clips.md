@@ -20,6 +20,23 @@ A Jellyfin administrator chooses the libraries for one linked Sorami account per
    or choose its meaning. Answers feed the usual spaced repetition progress as
    `clip_question` items.
 
+## Choosing shows
+
+Before each pass the plugin posts its eligible shows to `POST /api/media-clips/shows`
+with the link token. Sorami stores the Jellyfin id, title and episode count in
+`media_shows` and answers with the ids the learner chose and whether cloud
+transcription is on. A show that already has clips starts chosen. Others start off.
+Shows missing from a later list are removed.
+
+The learner reads the list with `GET /api/langportal/clips/shows` and changes a show
+with `PUT /api/langportal/clips/shows/:link/:show`. Turning a show off hides its clips
+straight away and stops new ones. The plugin keeps the finished clips, so turning the
+show on again restores them. Clips carry a `show_id`. Clips from plugin versions before
+0.2.0 have none and stay visible.
+
+**Hide this clip** calls `PUT /api/langportal/clips/:id/hidden`. Later syncs leave the
+clip hidden. The `hidden_clips` view covers both cases and `quiz_clips` excludes them.
+
 ## Playback from a private network
 
 Only opt-in cloud transcription sends audio samples to Sorami. Only the learner’s browser needs a route
@@ -50,6 +67,9 @@ unpublished migrations are introduced later.
 Keep `/api/internal/*` private. Allow sync bodies up to 4 MiB at the frontend
 ingress. The plugin release is a separate manual action.
 
+Migration [00059](../lang-portal/internal/database/migrations/00059_media_shows.sql) adds
+shows and hidden clips. Deploy it with the API and frontend before plugin 0.2.0.
+
 ## Speech transcription
 
 Both destinations accept at most 30 seconds of mono 16 kHz signed little-endian
@@ -63,19 +83,30 @@ and a separate local key. The local model receives no Sorami credentials.
 
 **Sorami Cloud** starts disabled. The signed-in owner grants access with
 `PUT /api/langportal/clips/links/:id/transcription` and can revoke it with DELETE
-even after their plan lapses. The plugin must also be configured for cloud.
+even after their plan lapses. The plugin must be set to **Automatic** or **Always Sorami Cloud**.
 For each sample the plugin sends HEAD to `/api/media-clips/transcribe` and requires
 a 204. POST sends the audio as `application/octet-stream`. Both calls require a link
 token and reject browser origins. Next.js calls Go at
 `/api/internal/media-clips/transcription` with only that token.
 Go verifies consent and paid access for the linked owner on both calls.
-POST atomically reserves one of 120 requests per learner per UTC day across all
+POST atomically reserves one of 300 requests per learner per UTC day across all
 links. An attempted provider call counts even if the provider fails.
 
 Next.js packages PCM as WAV and calls [Groq speech to text](https://console.groq.com/docs/speech-to-text)
-with the existing server-side `GROQ_API_KEY`. Sorami stores selected lines and a
+with the existing server-side `GROQ_API_KEY`. It asks two models. Each returned segment
+carries the second model's nearby text as `alternative`.
+
+The plugin then posts one episode's chosen lines, their alternatives and any matching
+English subtitles to `/api/media-clips/check`. This counts as one more request. GPT-6
+Luna compares them and returns the line to teach, or null to leave it out.
+Confirmed lines sync with `checked: true` and go straight into quizzes. A learner's own
+correction still wins while the source text and timing stay the same. In a trial on 40
+Dragon Ball lines with known subtitles, the Groq model used before Luna
+kept 28, and about five of those still had a wrong or extra word. Lines from the private service are never marked as checked and wait
+for the learner in **Check transcripts**. Sorami stores selected lines and a
 usage counter. Keep tokens, audio and provider responses out of logs. See
-[Groq data controls](https://console.groq.com/docs/your-data) for provider retention.
+[Groq data controls](https://console.groq.com/docs/your-data) and
+[OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) for provider retention.
 
 ## Rules
 
@@ -131,10 +162,16 @@ so nothing is downloaded or copied. Each learner can save up to 500 moments.
   syncing a Jellyfin server never touches them.
 - The CSP allows `https://www.youtube-nocookie.com` in `frame-src` and nothing else new.
 
+**Make clips** posts the video id and a start time to `POST /api/youtube-clips`. This needs
+paid access and `GEMINI_API_KEY`. Google Gemini reads five minutes of the public video and
+returns timed Japanese lines with English meanings. Sorami saves up to ten confident lines
+that don't overlap saved moments. The next request continues from the following five
+minutes. If it is unavailable, learners can still choose a line by hand.
+
 ## Other sources
 
 - YouTube subtitles: the Data API gives caption tracks only to the video's owner, so Sorami
-  cannot pull subtitles for other people's videos. Learners type the line in a moment
+  cannot pull subtitles for other people's videos. Learners use **Make clips** or type the line
   instead, and videos downloaded into Jellyfin with their subtitles work through the
   plugin like any other item.
 - Netflix: its terms forbid scraping and extracting content, and streams are DRM

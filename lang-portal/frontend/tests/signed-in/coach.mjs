@@ -14,7 +14,7 @@ const question = "I have ten minutes. What should I study?"
 const answer =
   "Start with your 3 reviews, then try this N4 sentence.\n\n音楽を聞きながら、料理をします。\nI cook while listening to music.\n\nThe action before ながら happens at the same time. Can you spot the main action?"
 
-async function start(page, path = "/dashboard") {
+export async function start(page, path = "/dashboard") {
   await page.addInitScript(() => {
     const original = window.fetch
     const encoder = new TextEncoder()
@@ -59,7 +59,7 @@ async function send(page, content) {
   return (await requests(page)).at(-1).body
 }
 
-const emit = (page, ...events) => page.evaluate((events) => window.emitCoach(events), events)
+export const emit = (page, ...events) => page.evaluate((events) => window.emitCoach(events), events)
 
 async function checkLauncher(page) {
   const trigger = launcher(page)
@@ -313,6 +313,7 @@ async function shortcutContext(page) {
     await button(panel(page), "Close Ask Mochi").click()
   }
   await page.evaluate(() => window.selectFixtureAccount("alternate"))
+  await tab(page, "Learning").click()
   await expect(page.getByLabel("Daily review target")).toHaveValue("7")
   await launcher(page).click()
   assert.deepEqual(await send(page, question), {
@@ -509,7 +510,7 @@ async function learningSummary(page) {
   await expect.poll(requests).toBe(1)
   await history.click()
   await expect(page.getByRole("heading", { name: "Learning history" })).toBeVisible()
-  await expect(page.getByText(/Totals by activity for the last 30 days/)).toBeVisible()
+  await expect(page.getByText("Last 30 days")).toBeVisible()
   for (const [title, route] of [
     ["Clips", "/study/clips"],
     ["Vocabulary", "/study/words"],
@@ -527,7 +528,7 @@ async function learningSummary(page) {
     await page.evaluate(() => window.calls.some((row) => row.path === "/api/langportal/furigana")),
     false,
   )
-  const toggle = page.getByRole("switch", { name: "Share this summary with AI tutors" })
+  const toggle = page.getByRole("switch", { name: "Share this summary with Mochi" })
   await expect(toggle).not.toBeChecked()
   await inspect(page)
   await toggle.click()

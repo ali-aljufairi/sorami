@@ -16,7 +16,8 @@ public sealed partial record ClipSettings(
     bool Movies,
     bool AnimeOnly,
     string Salt,
-    SpeechSettings? Speech)
+    SpeechSettings? Speech,
+    SpeechSettings? SpeechOnConsent = null)
 {
     /// <summary>The most clips Sorami keeps for one media server.</summary>
     public const int SoramiLimit = 3000;
@@ -40,7 +41,7 @@ public sealed partial record ClipSettings(
 
         var token = config.LinkToken.Trim();
         var localOnly = token.Length == 0 && config.PrepareBeforeLinking
-            && config.TranscriptionMode is "Off" or "Private";
+            && config.TranscriptionMode is "Off" or "Private" or "Auto";
         if (!localOnly && !IsLinkToken(token))
         {
             throw new InvalidOperationException("Paste the link token from Sorami's Clips page. It starts with smc_.");
@@ -81,6 +82,7 @@ public sealed partial record ClipSettings(
             config.IncludeMovies && !config.AnimeOnly,
             config.AnimeOnly,
             config.InstallSalt,
-            SpeechSettings.From(config, syncUrl, token));
+            SpeechSettings.From(config, syncUrl, token),
+            SpeechSettings.OnConsent(config, syncUrl, token));
     }
 }

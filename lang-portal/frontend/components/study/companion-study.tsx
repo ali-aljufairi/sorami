@@ -16,7 +16,7 @@ export function CompanionStudy({ sessionId, onComplete, usageInline }: Companion
     Object.values(ASSISTANTS).find((option) => option.id === selectedAssistant) ?? ASSISTANTS.casual
   const call = useCompanionCallSession({ sessionId, onComplete })
   const idle = call.callStatus === "idle"
-  useLessonTopic(idle ? assistant.name + " · " + assistant.example : undefined)
+  useLessonTopic(idle ? assistant.name + ": " + assistant.example : undefined)
   const backClass = "grid size-11 shrink-0 place-items-center text-primary hover:bg-muted"
 
   return (

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { LearnerMochi } from "@/components/coach/mochi-rewards"
 import { useSearchParams } from "next/navigation"
+import { useUrlChoice } from "@/hooks/use-url-choice"
 import { useAuth } from "@clerk/nextjs"
 import {
   ArrowDown,
@@ -24,15 +25,16 @@ import { useQuickStats } from "@/hooks/api/useDashboard"
 import { useSubscription } from "@/components/subscription/subscription-gate"
 import { useStudyCardOrderStore } from "@/stores/study-card-order-store"
 import { canPrefetchStudy, StudyLink, SessionButton } from "./study-link"
-import { shortcutLimit, useStudyShortcuts } from "@/stores/study-shortcuts"
+import { useStudyShortcuts } from "@/stores/study-shortcuts"
 import { StudyShortcuts } from "./shortcuts"
 import styles from "./hub.module.css"
 import type { StudyOption } from "./constants"
 
-const groupNames = ["All", "JLPT", "Speak & write", "Get help"]
+const filters = ["all", "read", "speak", "help"] as const
+const groupNames = ["All", "Read & review", "Speak & write", "Get help"]
 const groups = [
   [],
-  ["words", "kanji", "reading", "grammar"],
+  ["words", "kanji", "reading", "grammar", "word-builder"],
   ["drawing", "speech", "companion-study"],
   ["chat", "agent"],
 ]
@@ -54,7 +56,8 @@ export function StudySessionHub() {
   const { options, customized, setCardOrder, resetOrder } = useStudyCardOrderStore()
   const { pinned, toggle, full } = useStudyShortcuts()
   const tourStep = useSearchParams().get("tour")
-  const [selected, setFilter] = useState(0)
+  const [show, setShow] = useUrlChoice("show", filters)
+  const selected = filters.indexOf(show)
   const filter =
     tourStep && options.some((o) => o.type === tourStep) && !groups[selected].includes(tourStep)
       ? 0
@@ -93,7 +96,6 @@ export function StudySessionHub() {
         <Icon size={23} strokeWidth={1.8} aria-hidden />
         <span>
           <strong>{title}</strong>
-          <small>{option.description}</small>
         </span>
         {!editing && !isSignedIn && <ArrowRight className={styles.arrow} size={18} aria-hidden />}
       </>
@@ -119,6 +121,7 @@ export function StudySessionHub() {
           <>
             <div
               className={styles.row}
+              title={option.description}
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", type)
@@ -164,13 +167,14 @@ export function StudySessionHub() {
         ) : (
           <>
             {option.session ? (
-              <SessionButton key={type} type={type} className={styles.row}>
+              <SessionButton key={type} type={type} title={option.description} className={styles.row}>
                 {body}
               </SessionButton>
             ) : (
               <StudyLink
                 eager={!!isSignedIn && groups[1].includes(type)}
                 className={styles.row}
+                title={option.description}
                 href={`/study/${type}`}
               >
                 {body}
@@ -220,16 +224,12 @@ export function StudySessionHub() {
               <>
                 You have{" "}
                 <span className="text-[var(--sun)]">
-                  {due} {due === 1 ? "review" : "reviews"}.
+                  {due} {due === 1 ? "review" : "reviews"}
                 </span>
-              </>
-            ) : hasActiveSubscription ? (
-              <>
-                Time to <span className="text-[var(--sun)]">practice.</span>
               </>
             ) : (
               <>
-                Your first <span className="text-[var(--sun)]">Japanese words.</span>
+                Study <span className="text-[var(--sun)]">Japanese</span>
               </>
             )}
           </h1>
@@ -258,7 +258,7 @@ export function StudySessionHub() {
           </h2>
           <div className={styles.actions}>
             {editing && (
-              <button type="button" onClick={resetOrder}>
+              <button type="button" title="Restore categories" onClick={resetOrder}>
                 <RotateCcw size={16} />
                 Reset
               </button>
@@ -269,7 +269,7 @@ export function StudySessionHub() {
               title={editing ? "Done" : "Reorder"}
               aria-pressed={editing}
               onClick={() => {
-                setFilter(0)
+                setShow("all")
                 setEditing(!editing)
               }}
             >
@@ -277,9 +277,14 @@ export function StudySessionHub() {
               {editing ? "Done" : <span className={styles.reorder}>Reorder</span>}
             </button>
             {!editing && isSignedIn ? (
-              <StudyLink eager href="/study/clips">
-                Clips <ArrowRight size={16} aria-hidden />
-              </StudyLink>
+              <>
+                <StudyLink href="/study/level-test">
+                  Level test <ArrowRight size={16} aria-hidden />
+                </StudyLink>
+                <StudyLink eager href="/study/clips">
+                  Clips <ArrowRight size={16} aria-hidden />
+                </StudyLink>
+              </>
             ) : null}
             {!editing && (
               <StudyLink href="/study/courses">
@@ -296,21 +301,13 @@ export function StudySessionHub() {
             </Link>
           </p>
         )}
-        {(editing || customized) && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            A custom order shows activities in one list.{" "}
-            {editing
-              ? "Choose Reset and then Done to restore categories."
-              : "To restore categories, choose Reorder, Reset, then Done."}
-          </p>
-        )}
         {!editing && (
           <div className={styles.filters} role="group" aria-label="Filter activities">
             {groupNames.map((name, index) => (
               <button
                 type="button"
                 key={name}
-                onClick={() => setFilter(index)}
+                onClick={() => setShow(filters[index])}
                 aria-pressed={filter === index}
               >
                 {name}
@@ -321,14 +318,9 @@ export function StudySessionHub() {
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
-        {full && !editing && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {shortcutLimit} pinned. Unpin one to add another.
-          </p>
-        )}
         {!editing && !filter && !customized ? (
           <div className={styles.grouped}>
-            <div>{category("Read & review", [...groups[1], "word-builder"])}</div>
+            <div>{category(groupNames[1], groups[1])}</div>
             <div>
               {category(groupNames[2], groups[2])}
               {category(groupNames[3], groups[3])}

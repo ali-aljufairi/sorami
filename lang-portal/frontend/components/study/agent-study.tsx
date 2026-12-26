@@ -121,17 +121,12 @@ function PlanForm({ onComplete }: Pick<AgentStudyProps, "onComplete">) {
   }
 
   return (
-    <section className="mx-auto max-w-3xl border bg-card">
+    <section className="mx-auto max-w-3xl">
       <header className="flex items-center justify-between gap-3 bg-[var(--ice)] px-5 py-6 text-[var(--ink)] sm:px-9">
         <div className="max-w-md">
           <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
             {sent ? "Your plan is on its way" : "What would you like to learn?"}
           </h2>
-          <p className="mt-2 text-sm sm:text-base">
-            {sent
-              ? "Check your inbox for your personalized study plan."
-              : "We’ll create a plan with weekly goals and resources based on your progress, then email it to your account address. You can read it here after sending."}
-          </p>
         </div>
         <LearnerMochi
           pose={sent ? "cheer" : "think"}
@@ -142,7 +137,7 @@ function PlanForm({ onComplete }: Pick<AgentStudyProps, "onComplete">) {
         />
       </header>
 
-      <form onSubmit={generate} className="space-y-6 p-5 sm:p-9">
+      <form onSubmit={generate} className="space-y-6 py-6">
         {sent ? (
           <p role="status" className="flex items-start gap-3 font-semibold text-success">
             <Check className="mt-0.5 size-5 shrink-0" aria-hidden />
@@ -234,7 +229,7 @@ function PlanForm({ onComplete }: Pick<AgentStudyProps, "onComplete">) {
         )}
         {pending && (
           <p role="status" className="text-muted-foreground">
-            Gathering resources and planning your practice. This can take a minute.
+            This can take a minute.
           </p>
         )}
         {error && (

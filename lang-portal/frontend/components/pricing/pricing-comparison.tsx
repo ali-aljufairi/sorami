@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { updateLibraryParams } from "@/components/vocabulary/library-navigation"
 import { useAuth, useClerk } from "@clerk/nextjs"
 import {
   CheckoutButton,
@@ -128,7 +130,7 @@ function PlanAction({
       onSubscriptionComplete={refresh}
       newSubscriptionRedirectUrl="/study"
     >
-      <button type="button" className={`action ${styles.action}`}>
+      <button type="button" className={`action quiet ${styles.action}`}>
         {trialActive ? "Subscribe to" : "Choose"} {plan.name} <ArrowRight size={20} aria-hidden="true" />
       </button>
     </CheckoutButton>
@@ -154,7 +156,7 @@ function CurrentPlan({
   return (
     <div className={styles.account}>
       <p>
-        <strong>{item.plan.name}</strong> · {status}
+        <strong>{item.plan.name}</strong> <span>{status}</span>
       </p>
       {!item.plan.isDefault ? (
         <SubscriptionDetailsButton for="user" onSubscriptionCancel={refresh}>
@@ -172,7 +174,9 @@ function AvailablePlans() {
   const access = usePlan()
   const plans = usePlans({ for: "user", infinite: true })
   const subscription = useSubscription({ for: "user", enabled: Boolean(isSignedIn) })
-  const [selection, setSelection] = useState<Period | null>(null)
+  const billing = useSearchParams().get("billing")
+  const selection = billing === "month" || billing === "annual" ? billing : null
+  const setSelection = (billing: Period) => updateLibraryParams({ billing }, true)
 
   if (plans.error || (isSignedIn && subscription.error)) {
     return <PlansUnavailable retry={refreshPage} />
@@ -264,7 +268,7 @@ function AvailablePlans() {
       ) : null}
 
       {!isSignedIn ? (
-        <Link className={`action ${styles.action}`} href="/sign-in?redirect_url=%2Fpricing">
+        <Link className={`action quiet ${styles.action}`} href="/sign-in?redirect_url=%2Fpricing">
           Sign in to choose a plan <ArrowRight size={20} aria-hidden="true" />
         </Link>
       ) : null}

@@ -40,7 +40,6 @@ const proxyMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 const handlers = {
   "/api/agent/[...path]": proxyMethods,
   "/api/analyze-speech": ["POST"],
-  "/api/chat": ["POST"],
   "/api/companion-study/save": ["POST"],
   "/api/flashcards/courses": ["GET"],
   "/api/flashcards/courses/[courseId]/units": ["GET"],
@@ -50,6 +49,9 @@ const handlers = {
   "/api/generate-image": ["POST"],
   "/api/pronunciation": ["POST"],
   "/api/health": ["GET"],
+  "/api/youtube-clips": ["POST"],
+  "/api/media-clips/check": ["POST"],
+  "/api/media-clips/shows": ["POST"],
   "/api/media-clips/sync": ["POST"],
   "/api/media-clips/transcribe": ["HEAD", "POST"],
   "/api/langportal/[...path]": proxyMethods,
@@ -179,14 +181,12 @@ checkValues(
 
 const sharedSession = "/study/[type]/[id]"
 const chatPage = "/study/chat/[id]"
-const hasChatPage = entries.page.has(shape(chatPage))
-const chatSession = hasChatPage ? chatPage : sharedSession
-if (hasChatPage) checkExports("page", chatPage, ["default"])
+checkExports("page", chatPage, ["default"])
 
-const sessionTypes = ["flashcards", "words", "kanji", "quiz", "chat", "drawing", "agent", "speech"]
+const sessionTypes = ["flashcards", "words", "kanji", "quiz", "drawing", "agent", "speech"]
 checkValues(
   sharedSession,
-  sessionTypes.filter((type) => type !== "chat" || !hasChatPage),
+  sessionTypes,
   (node) => {
     if (ts.isCaseClause(node)) return node.expression.text
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken) {
@@ -196,20 +196,7 @@ checkValues(
   false,
 )
 
-checkValues(
-  chatSession,
-  [
-    "Grammar-Explainer",
-    "sentence-construction",
-    "japanese-only",
-    "grammar-focus",
-    "conversation-partner",
-    "speech-analysis-japanese",
-    "vocabulary-builder",
-  ],
-  optionId,
-)
-checkValues(chatSession, ["selectedModel", "selectedPrompt"], field)
+checkValues(chatPage, ["session_id", "conversation", "learningSummary"], field)
 checkValues(
   sharedSession,
   ["learning_goal", "target_word", "target_sentence", "kanji_id", "transcription"],

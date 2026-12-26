@@ -68,7 +68,8 @@ function Content({ children }: { children: ReactNode }) {
   const isPublic = marketing.includes(pathname) || pathname === "/learn" || pathname.startsWith("/learn/")
   const padded = !isPublic && !isAccount && pathname !== "/onboarding"
   const member = Boolean(isSignedIn && !isAccount)
-  const showCoach = member && coachOpen
+  const chatting = pathname.startsWith("/study/chat/")
+  const showCoach = member && !!coachOpen && (!chatting || wardrobe)
   const showSide = member && !navigation.mobile
 
   useLayoutEffect(() => {
@@ -86,7 +87,8 @@ function Content({ children }: { children: ReactNode }) {
 
   const toggleCoach = () => {
     setCommands(false)
-    if (coachOpen) closeCoach()
+    if (showCoach) closeCoach()
+    else if (chatting) document.getElementById("message-mochi")?.focus()
     else setCoachOpen(true)
   }
 
@@ -163,7 +165,7 @@ function Content({ children }: { children: ReactNode }) {
               />
             )}
             <Navbar
-              coachOpen={!!coachOpen}
+              coachOpen={showCoach}
               onNavigate={showDestination}
               expanded={navigation.expanded}
               mobile={navigation.mobile}
@@ -184,7 +186,9 @@ function Content({ children }: { children: ReactNode }) {
                 value={!!isSignedIn && (settings.data?.hide_english ?? settings.isPending)}
               >
                 <FuriganaProvider level={settings.data?.current_jlpt_level}>
-                  <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+                  <ErrorBoundary key={pathname.startsWith("/settings/") ? "/settings" : pathname}>
+                    {children}
+                  </ErrorBoundary>
                 </FuriganaProvider>
               </HideEnglish.Provider>
             </div>
@@ -194,8 +198,8 @@ function Content({ children }: { children: ReactNode }) {
             <Suspense fallback={null}>
               <CoachPanel
                 wardrobe={wardrobe}
-                backToChat={() => setWardrobe(false)}
-                open={coachOpen}
+                backToChat={chatting ? closeCoach : () => setWardrobe(false)}
+                open={showCoach}
                 onClose={closeCoach}
                 onNavigate={showDestination}
                 navigation={navigation.mobile ? "dock" : navigation.expanded ? "sidebar" : "rail"}
@@ -206,7 +210,7 @@ function Content({ children }: { children: ReactNode }) {
         {!isAccount && (navigation.mobile || member) && (
           <div className={styles.launchpad}>
             {navigation.mobile && <MobileDock member={member} onNavigate={showDestination} />}
-            {member && (
+            {member && !chatting && (
               <button
                 ref={coachToggle}
                 type="button"

@@ -25,18 +25,18 @@ function UsageParagraphs({ text }: { text: string }) {
 export function GrammarDetail() {
   const params = useParams<{ id: string }>()
   const search = useSearchParams()
+  const back = new URLSearchParams(search)
+  back.delete("practice")
   const id = positiveInteger(params.id)
   const query = useGrammarDetail(id)
   const missing = !id || (query.error instanceof ApiError && [400, 404].includes(query.error.status ?? 0))
   return (
     <div className={styles.library}>
-      <Link className={styles.action} href={search.size ? `/grammar?${search}` : "/grammar"}>
+      <Link className={styles.action} href={back.size ? `/grammar?${back}` : "/grammar"}>
         <ArrowLeft size={18} aria-hidden /> Back to grammar
       </Link>
       {missing ? (
-        <LibraryState title="Grammar point not found">
-          <p>Return to grammar to search for another pattern.</p>
-        </LibraryState>
+        <LibraryState title="Grammar point not found" />
       ) : query.isError || query.isPaused ? (
         <LibraryState title="Couldn’t load this grammar point" retry={query.refetch} />
       ) : query.data ? (
@@ -58,14 +58,13 @@ function Point({
   retry: () => void
 }) {
   const learn = useMarkGrammarAsLearned(point.id)
-  useLessonTopic(point.level + " · " + point.key)
+  useLessonTopic(point.level + " " + point.key)
   const { details, structure } = point
   const hasNotes = details?.notes || details?.fun_fact || !!details?.caution?.length
   return (
     <article>
       <header className={grammar.hero}>
         <div className="min-w-0">
-          <div className={styles.kicker}>JLPT {point.level} · Grammar</div>
           <h1 className={styles.term + " " + grammar.title} lang="ja">
             {point.key}
           </h1>
@@ -74,6 +73,7 @@ function Point({
               {point.base_form}
             </p>
           )}
+          <p className={styles.level + " mt-2"}>JLPT {point.level}</p>
         </div>
         <div className={grammar.save} aria-live="polite">
           {point.is_learned == null ? (
@@ -106,12 +106,10 @@ function Point({
                 )}
                 {learn.isPending ? "Saving…" : "Mark as learned"}
               </button>
-              {learn.isError ? (
+              {learn.isError && (
                 <p role="alert" className="text-destructive">
                   Couldn’t confirm your progress. Try again.
                 </p>
-              ) : (
-                <p>Find it later with the Learned filter.</p>
               )}
             </>
           )}
@@ -121,16 +119,13 @@ function Point({
       {details?.meaning && (
         <section className={grammar.section}>
           <h2>Meaning</h2>
-          <p className="max-w-prose text-xl leading-relaxed whitespace-pre-line">{details.meaning}</p>
+          <p className="text-xl leading-relaxed whitespace-pre-line">{details.meaning}</p>
         </section>
       )}
       {structure && (
         <section className={grammar.section}>
           <h2>Structure</h2>
-          <GrammarStructure
-            structure={structure}
-            className="max-w-prose text-lg leading-relaxed text-primary"
-          />
+          <GrammarStructure structure={structure} className="text-lg leading-relaxed text-primary" />
         </section>
       )}
 
@@ -141,7 +136,7 @@ function Point({
       {!!point.relations?.length && (
         <section className={grammar.section}>
           <h2>Related grammar</h2>
-          <ul className="max-w-prose space-y-4">
+          <ul className="space-y-4">
             {point.relations.map((relation) => (
               <li key={relation.id} className="wrap-anywhere">
                 <p className="text-lg font-semibold" lang="ja">
@@ -159,10 +154,10 @@ function Point({
       {hasNotes && (
         <section className={grammar.section}>
           <h2>Usage notes</h2>
-          <div className="max-w-prose space-y-5 text-lg leading-relaxed">
+          <div className="space-y-5 text-lg leading-relaxed">
             {details?.notes && <UsageParagraphs text={details.notes} />}
             {!!details?.caution?.length && (
-              <div className="border-l-2 border-[var(--sun)] pl-4">
+              <div>
                 <h3 className="font-semibold">Watch out for</h3>
                 <ul className="list-disc space-y-2 pl-5">
                   {details.caution.map((note, index) => (
@@ -175,7 +170,7 @@ function Point({
             )}
             {details?.fun_fact && (
               <div>
-                <h3 className="font-semibold text-primary">Did you know?</h3>
+                <h3 className="font-semibold">Background</h3>
                 <div className="space-y-2">
                   <UsageParagraphs text={details.fun_fact} />
                 </div>

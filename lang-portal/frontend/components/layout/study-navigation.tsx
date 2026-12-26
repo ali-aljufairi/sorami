@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useStudyPreference } from "@/stores/study-preferences"
-import { studyOptions } from "@/components/study-session/constants"
+import { activityLabel, studyOptions } from "@/components/study-session/constants"
 import { ActivityLink } from "@/components/study-session/shortcuts"
 import { useAuth } from "@clerk/nextjs"
 import { useQueryClient } from "@tanstack/react-query"
@@ -256,11 +256,11 @@ export function StudyNavigation({ rail, onNavigate, onToggle }: Props) {
           <Destination key={entry.path} entry={entry} onNavigate={navigate} />
         ))}
         <Section compact={compact} title="Practice" icon={Layers}>
-          {practice.map(({ type, title }) => (
+          {practice.map((option) => (
             <ActivityLink
-              key={type}
-              type={type}
-              label={type === "word-builder" ? title : title + " practice"}
+              key={option.type}
+              type={option.type}
+              label={activityLabel(option)}
               onNavigate={navigate}
             />
           ))}

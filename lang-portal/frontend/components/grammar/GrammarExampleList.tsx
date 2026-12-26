@@ -1,5 +1,6 @@
 "use client"
 
+import { useUrlChoice } from "@/hooks/use-url-choice"
 import { useTranslations } from "@/components/study/translation"
 import { useState } from "react"
 import type { GrammarExample, GrammarReading } from "@/hooks/api/useGrammar"
@@ -10,6 +11,8 @@ import { ReadingText, useFuriganaMode } from "@/components/study/furigana"
 import styles from "@/components/vocabulary/library.module.css"
 import grammar from "./grammar.module.css"
 
+const practices = ["examples", "shadowing", "dictation"] as const
+
 export function GrammarExampleList({
   examples,
   readings,
@@ -17,7 +20,7 @@ export function GrammarExampleList({
   examples: GrammarExample[]
   readings: GrammarReading[]
 }) {
-  const [practice, setPractice] = useState("examples")
+  const [practice, setPractice] = useUrlChoice("practice", practices)
   const mode = useFuriganaMode()
   const [override, setShowReadings] = useState<boolean>()
   const showReadings = override ?? mode !== "off"
@@ -47,7 +50,9 @@ export function GrammarExampleList({
           <select
             className={styles.field + " mt-1"}
             value={practice}
-            onChange={(event) => setPractice(event.target.value)}
+            onChange={(event) =>
+              setPractice(practices.find((name) => name === event.target.value) ?? "examples")
+            }
           >
             <option value="examples">Read examples</option>
             <option value="shadowing">Shadowing</option>
@@ -79,11 +84,8 @@ export function GrammarExampleList({
       </div>
       {practice === "examples" ? (
         <ol>
-          {examples.map((example, index) => (
+          {examples.map((example) => (
             <li key={example.id} className={grammar.example}>
-              <span aria-hidden className={styles.kicker}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
               {renderExample(example)}
               <AudioPlayer text={example.japanese} />
             </li>

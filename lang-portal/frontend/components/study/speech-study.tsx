@@ -49,7 +49,7 @@ export function SpeechStudy({ sessionId, onComplete }: SpeechStudyProps) {
   const recording = phase === "recording"
   const ready = phase === "idle" || phase === "done"
   const [japanese, english, prompt] = ideas[idea]
-  useLessonTopic(transcription ? undefined : japanese + " · " + prompt)
+  useLessonTopic(transcription ? undefined : japanese + ": " + prompt)
 
   return (
     <section className="mx-auto max-w-5xl" aria-label="Spoken description practice">
@@ -99,12 +99,9 @@ export function SpeechStudy({ sessionId, onComplete }: SpeechStudyProps) {
         <div className="flex min-w-0 flex-col justify-center gap-4 pb-6 md:py-9 md:pr-5">
           {!audioUrl ? (
             <>
-              <div>
-                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Describe a scene</h2>
-                <p className="mt-2 text-muted-foreground">
-                  Use this idea or your own. Speak in Japanese for feedback.
-                </p>
-              </div>
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                Describe a scene in Japanese
+              </h2>
               <div className="flex items-center gap-5 py-2">
                 <span
                   role="timer"
@@ -208,7 +205,7 @@ export function SpeechStudy({ sessionId, onComplete }: SpeechStudyProps) {
         <div
           className={`grid gap-7 py-7 md:gap-10 ${includeImage ? "md:grid-cols-[minmax(0,1fr)_38%]" : ""}`}
         >
-          <section className="min-w-0 max-w-prose wrap-anywhere">
+          <section className="min-w-0 wrap-anywhere">
             <h2 className="mb-3 text-2xl font-semibold tracking-tight">Speech feedback</h2>
             {analysisResult === null ? (
               <Loading>Checking your Japanese…</Loading>

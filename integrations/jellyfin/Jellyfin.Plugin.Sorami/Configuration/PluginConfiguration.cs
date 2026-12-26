@@ -14,8 +14,11 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the https address the learner uses to open this Jellyfin server.</summary>
     public string PublicServerUrl { get; set; } = string.Empty;
 
-    /// <summary>Off, Private or Cloud. A single destination is used for the entire run.</summary>
-    public string TranscriptionMode { get; set; } = "Off";
+    /// <summary>
+    /// Auto, Off, Private or Cloud. Auto uses Sorami when the learner allows it there, or else the
+    /// local service if it has a key. A single destination is used for the entire run.
+    /// </summary>
+    public string TranscriptionMode { get; set; } = "Auto";
 
     /// <summary>Shared only with the local speech service.</summary>
     public string PrivateTranscriptionToken { get; set; } = string.Empty;

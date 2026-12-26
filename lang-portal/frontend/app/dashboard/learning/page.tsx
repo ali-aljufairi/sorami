@@ -24,9 +24,7 @@ export default function LearningHistory() {
       </Link>
       <div className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Learning history</h1>
-        <p className="mt-1 text-muted-foreground">
-          Totals by activity for the last 30 days. Practice again opens the setup for a new session.
-        </p>
+        <p className="mt-1 text-muted-foreground">Last 30 days</p>
       </div>
       {history.isError || history.isPaused ? (
         <p role="alert">
@@ -59,17 +57,17 @@ export default function LearningHistory() {
                 {data.activity.map((row) => {
                   const target = activityLink({ type: row.subject, name: "" })
                   return (
-                    <tr key={row.subject} className="border-t border-border">
-                      <th scope="row" className="pt-2 font-semibold">
-                        {target.title}
+                    <tr key={row.subject} className="relative border-t border-border hover:text-primary">
+                      <th scope="row" className="font-semibold">
                         <StudyAction
-                          className="flex min-h-11 w-fit items-center gap-1 font-medium text-primary hover:underline"
+                          className="flex min-h-12 w-full items-center gap-2 text-left after:absolute after:inset-0"
                           target={target}
                         >
                           <span>
-                            Practice again<span className="sr-only"> · {target.title}</span>
+                            <span className="sr-only">Practice again · </span>
+                            {target.title}
                           </span>
-                          <ArrowRight className="size-4 shrink-0" aria-hidden />
+                          <ArrowRight className="size-4 shrink-0 text-primary" aria-hidden />
                         </StudyAction>
                       </th>
                       <td className="text-right">{row.sessions}</td>
@@ -99,18 +97,17 @@ export default function LearningHistory() {
           {data.terms.length > 0 && (
             <section className="mt-7" aria-labelledby="practice-again">
               <h2 id="practice-again" className="text-xl font-semibold">
-                Worth another look
+                Words and kanji you missed
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Recently practiced words and kanji you’ve missed at least twice. Counts include all past
-                attempts.
-              </p>
               <ul className="mt-3 divide-y divide-border border-t border-border">
                 {data.terms.map((r, i) => (
-                  <li key={i} className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-1">
+                  <li
+                    key={i}
+                    className="relative flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-1"
+                  >
                     <Link
                       href={"/vocabulary?q=" + encodeURIComponent(r.term)}
-                      className="inline-flex min-h-11 items-center gap-3 text-xl font-medium text-primary hover:underline"
+                      className="inline-flex min-h-11 items-center gap-3 text-xl font-medium text-primary after:absolute after:inset-0 hover:underline"
                     >
                       <span lang="ja">
                         <ReadingText text={r.term} spans={data.furigana?.[i]} />
@@ -131,7 +128,7 @@ export default function LearningHistory() {
         <div className="flex items-center justify-between gap-4">
           <h2 id="personalization" className="text-lg font-semibold">
             <label className="inline-flex min-h-11 items-center" htmlFor="share-summary">
-              Share this summary with AI tutors
+              Share this summary with Mochi
             </label>
           </h2>
           <Switch
@@ -141,13 +138,10 @@ export default function LearningHistory() {
             aria-describedby="summary-privacy"
           />
         </div>
-        <p id="summary-privacy" className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          When you ask a question on this browser, Ask Mochi (OpenAI) and Chat tutor (Groq) can use the totals
-          and practice terms shown here. This summary excludes messages, transcripts, show titles and video.
-          Turning it off stops future sharing of the summary.
-        </p>
-        <p role="status" className="mt-2 text-sm">
-          {sharing ? "On for this account in this browser." : "Off. Your study history is still saved."}
+        <p id="summary-privacy" className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          When you ask a question on this browser, Mochi (OpenAI) can use the totals and practice terms shown
+          here. This summary excludes messages, transcripts, show titles and video. Turning it off stops
+          future sharing of the summary.
         </p>
       </section>
     </div>

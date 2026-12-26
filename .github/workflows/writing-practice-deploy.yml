@@ -106,6 +106,10 @@ jobs:
 
           echo "Deploying image: $IMAGE"
 
+          kubectl rollout pause deployment/writing-practice -n sorami
+          trap 'kubectl rollout resume deployment/writing-practice -n sorami' EXIT
+          kubectl set env -n sorami deployment/writing-practice \
+            --containers=writing-practice --from=secret/sorami-frontend-openai --keys=OPENAI_API_KEY
           kubectl set image deployment/writing-practice \
             writing-practice=$IMAGE \
             -n sorami

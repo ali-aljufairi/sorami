@@ -48,13 +48,6 @@
 .actions :is(button, a) {
   color: var(--primary);
 }
-.actions a::before {
-  content: "";
-  height: 1.1em;
-  width: 1px;
-  background: var(--border);
-  margin-inline-end: clamp(3px, 2.5cqw - 7px, 11px);
-}
 .actions :is(button, a):hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -70,9 +63,6 @@
 .filters button[aria-pressed="true"],
 .filters button:hover {
   color: var(--primary);
-}
-.filters button[aria-pressed="true"] {
-  font-weight: 660;
 }
 .filters button[aria-pressed="true"]::after {
   content: "";
@@ -118,13 +108,6 @@
   font-size: clamp(17px, 2cqw, 21px);
   font-weight: 600;
   letter-spacing: -0.018em;
-}
-.row small {
-  display: block;
-  color: var(--muted-foreground);
-  font-size: clamp(14px, 1.65cqw, 16px);
-  line-height: 1.45;
-  margin-top: 2px;
 }
 .row[aria-busy] {
   cursor: progress;
@@ -183,7 +166,6 @@
   }
 }
 @container (max-width:540px) {
-  .activities[data-editing] .row small,
   .activities[data-editing] .row svg:nth-child(2) {
     display: none;
   }

@@ -6,9 +6,10 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// Each cloud request contains at most 30 seconds of mono audio. A single
-// account-wide counter prevents unlinking or adding servers to reset it.
-const dailyTranscriptionRequests = 120
+// Each cloud request holds at most 30 seconds of mono audio, or the lines of one
+// episode to check. A single account-wide counter prevents unlinking or adding
+// servers to reset it.
+const dailyTranscriptionRequests = 300
 
 // CloudConsent is called by the signed-in learner. Revocation remains
 // available if the plan lapses.

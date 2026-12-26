@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Switch } from "@/components/ui/switch"
 import { useVoice } from "@/components/study/voice"
 import { FuriganaSelect } from "@/components/study/furigana"
@@ -89,9 +90,11 @@ function LearningForm({ saved }: { saved: UserSettings }) {
       <fieldset disabled={save.isPending}>
         <h2 className={styles.heading}>Study goals</h2>
         <div className={styles.row}>
-          <div>
+          <div className="flex flex-col items-start">
             <label htmlFor="current-jlpt-level">Current JLPT level</label>
-            <p>Choose the level you’re studying for.</p>
+            <Link className={styles.link} href="/study/level-test">
+              Find my level
+            </Link>
           </div>
           <select
             className={styles.input}
@@ -101,27 +104,23 @@ function LearningForm({ saved }: { saved: UserSettings }) {
           >
             {levels.map(([value, label]) => (
               <option key={value} value={value}>
-                N{value} · {label}
+                N{value} ({label})
               </option>
             ))}
           </select>
         </div>
-        <div className={styles.row}>
-          <div>
-            <label htmlFor="study-furigana">Furigana</label>
-            <p>
-              Show kana above harder words and words with no JLPT level. This applies across study tools on
-              this device. Reading answers stay hidden until you respond.
-            </p>
-          </div>
+        <div className={styles.row} title="Shows kana above words in every study tool on this device">
+          <label htmlFor="study-furigana">Furigana</label>
           <FuriganaSelect id="study-furigana" className={styles.input} />
         </div>
         <div className={styles.row}>
           <div>
             <label htmlFor="daily-review-target">Daily review target</label>
-            <p id="target-help" className={!valid ? styles.error : undefined}>
-              Enter a whole number from 1 to 100.
-            </p>
+            {!valid && (
+              <p id="target-help" className={styles.error}>
+                Enter a whole number from 1 to 100.
+              </p>
+            )}
           </div>
           <div className={styles.inline}>
             <input
@@ -135,17 +134,14 @@ function LearningForm({ saved }: { saved: UserSettings }) {
               required
               value={current.daily_review_target}
               aria-invalid={!valid}
-              aria-describedby="target-help"
+              aria-describedby={valid ? undefined : "target-help"}
               onChange={(event) => edit({ daily_review_target: event.target.value })}
             />
             <span>reviews per day</span>
           </div>
         </div>
-        <div className={styles.row}>
-          <div>
-            <label htmlFor="hide-english">Hide English translations</label>
-            <p>Questions and answer choices can still include English.</p>
-          </div>
+        <div className={styles.row} title="Questions and answer choices can still include English">
+          <label htmlFor="hide-english">Hide English translations</label>
           <Switch
             id="hide-english"
             checked={current.hide_english}
@@ -158,10 +154,7 @@ function LearningForm({ saved }: { saved: UserSettings }) {
           <div className={styles.row}>
             <div>
               <label htmlFor="openai-voice">Natural pronunciation</label>
-              <p id="voice-help">
-                Play words and example sentences in a natural voice on this device. The Japanese you play is
-                sent to OpenAI. Recordings play first.
-              </p>
+              <p id="voice-help">The Japanese you play is sent to OpenAI.</p>
             </div>
             <Switch
               id="openai-voice"
@@ -172,11 +165,11 @@ function LearningForm({ saved }: { saved: UserSettings }) {
           </div>
         )}
         <h2 className={styles.heading}>Language and region</h2>
-        <div className={styles.row}>
-          <div>
-            <label htmlFor="ui-language">Preferred language</label>
-            <p>Mochi uses this language when your question doesn’t specify one.</p>
-          </div>
+        <div
+          className={styles.row}
+          title="Mochi replies in this language unless your question asks for another"
+        >
+          <label htmlFor="ui-language">Preferred language</label>
           <select
             className={styles.input}
             id="ui-language"

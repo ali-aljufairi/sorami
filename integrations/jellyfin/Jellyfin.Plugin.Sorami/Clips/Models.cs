@@ -14,6 +14,7 @@ namespace Jellyfin.Plugin.Sorami.Clips;
 /// <param name="Audio">Index of a Japanese audio stream, if any.</param>
 /// <param name="Version">Changes when the file or its tracks change.</param>
 /// <param name="RuntimeMs">Media duration in milliseconds when known.</param>
+/// <param name="ShowId">Jellyfin id of the series, or of the movie itself.</param>
 public sealed record MediaEntry(
     string ItemId,
     string Path,
@@ -25,7 +26,8 @@ public sealed record MediaEntry(
     int? English,
     int? Audio,
     string Version,
-    long? RuntimeMs = null);
+    long? RuntimeMs = null,
+    string ShowId = "");
 
 /// <summary>A chosen line, kept in the plugin state so files are not cut twice.</summary>
 public sealed record ClipLine(
@@ -33,7 +35,8 @@ public sealed record ClipLine(
     [property: JsonPropertyName("end_ms")] int EndMs,
     [property: JsonPropertyName("japanese")] string Japanese,
     [property: JsonPropertyName("english")] string? English,
-    [property: JsonPropertyName("transcribed")] bool Transcribed = false);
+    [property: JsonPropertyName("transcribed")] bool Transcribed = false,
+    [property: JsonPropertyName("checked")] bool Checked = false);
 
 /// <summary>One clip as Sorami's sync API expects it.</summary>
 public sealed record SyncClip(
@@ -49,7 +52,33 @@ public sealed record SyncClip(
     [property: JsonPropertyName("english")] string? English,
     [property: JsonPropertyName("media_url")] string MediaUrl,
     [property: JsonPropertyName("poster_url")] string PosterUrl,
-    [property: JsonPropertyName("transcribed")] bool Transcribed = false);
+    [property: JsonPropertyName("transcribed")] bool Transcribed = false,
+    [property: JsonPropertyName("checked")] bool Checked = false,
+    [property: JsonPropertyName("show_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ShowId = null);
+
+/// <summary>A series or movie the learner can choose in Sorami.</summary>
+public sealed record Show(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("title")] string Title,
+    [property: JsonPropertyName("episodes")] int Episodes);
+
+public sealed record ShowsRequest([property: JsonPropertyName("shows")] IReadOnlyList<Show> Shows);
+
+/// <summary>The learner's choices: shows to make clips from, and whether cloud transcription is on.</summary>
+public sealed record ShowsAnswer(
+    [property: JsonPropertyName("selected")] IReadOnlyList<string> Selected,
+    [property: JsonPropertyName("cloud")] bool Cloud);
+
+/// <summary>One transcribed line for Sorami to check.</summary>
+public sealed record CheckLine(
+    [property: JsonPropertyName("japanese")] string Japanese,
+    [property: JsonPropertyName("alternative")] string Alternative,
+    [property: JsonPropertyName("english")] string? English);
+
+public sealed record CheckRequest([property: JsonPropertyName("lines")] IReadOnlyList<CheckLine> Lines);
+
+/// <summary>The text to teach for each line, or null for a line to leave out.</summary>
+public sealed record CheckAnswer([property: JsonPropertyName("lines")] IReadOnlyList<string?> Lines);
 
 /// <summary>The body of one sync request.</summary>
 public sealed record SyncRequest(

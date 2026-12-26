@@ -36,7 +36,6 @@ import {
   reviewPath,
 } from "./dashboard-data"
 import { DashboardSkeleton } from "./dashboard-skeleton"
-import { StatsCards } from "./stats-cards"
 import { StudyAction } from "./study-action"
 import styles from "./dashboard.module.css"
 
@@ -85,6 +84,7 @@ function Overview({ name }: { name: string | null }) {
   const recorded = reviews?.reviews_completed_today
   const count = reviews?.daily_review_progress
   const day = reviews?.calendar?.today
+  const streak = stats.data?.study_streak_days
   const last = items?.[0]
   const firstVisit =
     words === 0 &&
@@ -95,7 +95,7 @@ function Overview({ name }: { name: string | null }) {
   const nextReviewDay = due === 0 && relativeReviewDay(reviews?.next_due_at, settings.data?.timezone)
   const upcoming = reviews?.items_due_within_24_hours
   const reviewMessage = nextReviewDay
-    ? `Next review: ${nextReviewDay}${isCount(upcoming) && upcoming > 0 ? ` · ${upcoming.toLocaleString("en")} ${upcoming === 1 ? "item" : "items"} due within 24 hours` : ""}`
+    ? `Next review: ${nextReviewDay}${isCount(upcoming) && upcoming > 0 ? `. ${upcoming.toLocaleString("en")} ${upcoming === 1 ? "item" : "items"} due within 24 hours.` : ""}`
     : undefined
   const introduction = useLastIntroduction()
   const action = nextStudy({
@@ -125,7 +125,7 @@ function Overview({ name }: { name: string | null }) {
           </h1>
           <p>
             {firstVisit
-              ? "Reviews start after you study. Words you practise come back for review."
+              ? "Words you practice come back for review."
               : stats.isLoading
                 ? "Checking your reviews…"
                 : (reviewMessage ?? action.message)}
@@ -167,32 +167,36 @@ function Overview({ name }: { name: string | null }) {
         </div>
       )}
 
-      <StatsCards streak={stats.data?.study_streak_days} due={due} words={words} />
       <div className={styles.sections}>
         <section className={styles.plan} aria-labelledby="study-plan">
           <h2 id="study-plan">Your study plan</h2>
-          <div className={styles.row}>
+          <div className={styles.row + " relative"}>
             <SlidersHorizontal aria-hidden="true" />
             <span>
               <strong>
                 {target ? "Daily review goal" : "Learning preferences"}
                 {level ? (
                   <>
-                    {" · "}
+                    {" for "}
                     <span>{`JLPT N${level}`}</span>
                   </>
                 ) : null}
               </strong>
               <span className="block">
                 {dailyReviewGoal(target, count ?? recorded)}
-                {count !== undefined && count !== recorded && " · Adjusted"}
+                {count !== undefined && count !== recorded && " (adjusted)"}
               </span>
+              {!!streak && <span className="block">{streak.toLocaleString("en")} day streak</span>}
               {day && isCount(recorded) && isCount(count) && (
                 <DailyProgress key={day + "/" + recorded} day={day} recorded={recorded} count={count} />
               )}
             </span>
-            <StudyLink className={styles.rowLink} href="/onboarding" aria-label="Edit daily review goal">
-              Edit <ArrowRight aria-hidden="true" />
+            <StudyLink
+              className={styles.rowLink + " after:absolute after:inset-0"}
+              href="/onboarding"
+              aria-label="Edit daily review goal"
+            >
+              <ArrowRight aria-hidden="true" />
             </StudyLink>
           </div>
           <StudyLink
@@ -204,29 +208,26 @@ function Overview({ name }: { name: string | null }) {
             <ChartNoAxesColumn aria-hidden="true" />
             <span>
               <strong>Learning history</strong>
-              <span>Practice results and AI tutor preferences</span>
             </span>
             <span className={styles.rowLink}>
-              View <ArrowRight aria-hidden="true" />
+              <ArrowRight aria-hidden="true" />
             </span>
           </StudyLink>
           <StudyLink className={styles.row} href={hasActiveSubscription ? "/study/words" : "/study/courses"}>
             <BookOpen aria-hidden="true" />
             <span>
               <strong>{hasActiveSubscription ? "Vocabulary" : "Course vocabulary"}</strong>
-              {available && words !== undefined ? (
+              {available && words !== undefined && (
                 <>
                   <span>
                     {words.toLocaleString("en")} of {available.toLocaleString("en")} words studied
                   </span>
                   <progress value={words} max={available} aria-label="Lifetime vocabulary coverage" />
                 </>
-              ) : (
-                <span>Practice Japanese words</span>
               )}
             </span>
             <span className={styles.rowLink}>
-              Study <ArrowRight aria-hidden="true" />
+              <ArrowRight aria-hidden="true" />
             </span>
           </StudyLink>
           {hasActiveSubscription && review ? (
@@ -237,7 +238,7 @@ function Overview({ name }: { name: string | null }) {
                 <span>{due === 1 ? "One item due" : `${due?.toLocaleString("en")} items due`}</span>
               </span>
               <span className={styles.rowLink}>
-                Review <ArrowRight aria-hidden="true" />
+                <ArrowRight aria-hidden="true" />
               </span>
             </StudyLink>
           ) : (
@@ -261,15 +262,15 @@ function Overview({ name }: { name: string | null }) {
             <Shirt aria-hidden="true" />
             <span>
               <strong>Mochi’s wardrobe</strong>
-              <span>
-                {rewards.data
-                  ? rewards.data.points.toLocaleString("en") +
-                    (rewards.data.points === 1 ? " point" : " points")
-                  : "Your rewards"}
-              </span>
+              {rewards.data && (
+                <span>
+                  {rewards.data.points.toLocaleString("en") +
+                    (rewards.data.points === 1 ? " point" : " points")}
+                </span>
+              )}
             </span>
             <span className={styles.rowLink}>
-              Customize <ArrowRight aria-hidden="true" />
+              <ArrowRight aria-hidden="true" />
             </span>
           </button>
         </section>

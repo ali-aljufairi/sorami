@@ -54,15 +54,13 @@ export function Wardrobe() {
               <Star aria-hidden size={19} fill="var(--sun)" /> {points.toLocaleString("en")}{" "}
               {points === 1 ? "point" : "points"}
             </span>
-            {next ? (
+            {next && (
               <>
                 <progress value={points} max={next.points} aria-label={"Progress toward " + names[next.id]} />
                 <p>
                   {next.points - points} more for {names[next.id]}
                 </p>
               </>
-            ) : (
-              <p>Everything unlocked!</p>
             )}
           </div>
         </div>
@@ -115,13 +113,13 @@ export function Wardrobe() {
                     <LockKeyhole aria-hidden size={13} />
                     {item.points} pts
                   </>
-                ) : outfit[slot] === item.id ? (
-                  <>
-                    <Check aria-hidden size={14} />
-                    Selected
-                  </>
                 ) : (
-                  "Owned"
+                  outfit[slot] === item.id && (
+                    <>
+                      <Check aria-hidden size={14} />
+                      Selected
+                    </>
+                  )
                 )}
               </span>
             </button>

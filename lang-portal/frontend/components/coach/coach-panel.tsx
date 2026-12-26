@@ -1,23 +1,23 @@
 "use client"
 
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, LoaderCircle, Plus, RotateCcw, Send, Shirt, Square, X } from "lucide-react"
+import { ArrowLeft, ArrowRight, LoaderCircle, Plus, Send, Shirt, Square, X } from "lucide-react"
 import { LearnerMochi, useMochi } from "./mochi-rewards"
 import { Wardrobe } from "./wardrobe"
 import { useFloatingWindow } from "./floating-window"
-import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   activityPages,
   coachPage,
   coachPageLabel,
+  questionLimit,
   type CoachContext,
-  type CoachLink,
-  type CoachMessage,
   type CoachPage,
+  type CoachTurn,
 } from "@/lib/coach"
 import { useStudyShortcuts } from "@/stores/study-shortcuts"
-import { askCoach } from "./coach-stream"
+import { TurnFooter } from "./turn-footer"
+import { useCoach } from "./use-coach"
 import { CoachNavigation } from "./coach-navigation"
 import { useShareLearning } from "@/hooks/use-learning-summary"
 import { useCoachLesson } from "./lesson-context"
@@ -31,16 +31,6 @@ type Props = {
   onClose: () => void
   onNavigate: () => void
 }
-type Turn = {
-  question: string
-  context: CoachContext
-  answer: string
-  links: CoachLink[]
-  status?: string
-  error?: string
-  needsPlan?: boolean
-}
-
 const purpose: Partial<Record<CoachPage, string>> = {
   words: "Teach me a way to remember new words.",
   kanji: "How do I choose a kanji reading?",
@@ -52,16 +42,6 @@ const purpose: Partial<Record<CoachPage, string>> = {
   review: "Which reviews should I do first?",
   vocabulary: "Help me tell two similar words apart.",
   hiragana: "Help me remember the five vowels.",
-}
-
-function history(turns: Turn[]): CoachMessage[] {
-  return turns
-    .filter((turn) => !turn.error && turn.answer.trim())
-    .slice(-5)
-    .flatMap<CoachMessage>((turn) => [
-      { role: "user", content: turn.question },
-      { role: "assistant", content: turn.answer.slice(0, 4096) },
-    ])
 }
 
 const Text = memo(function Text({ value }: { value: string }) {
@@ -87,15 +67,13 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
   const topic = lesson?.text
   const { pinned, lastVisits } = useStudyShortcuts()
   const [shared, setShared] = useState<typeof lesson>()
-  const [turns, setTurns] = useState<Turn[]>([])
+  const coach = useCoach()
+  const { turns, last, sending, warning } = coach
   const [draft, setDraft] = useState("")
-  const [warning, setWarning] = useState("")
   const input = useRef<HTMLTextAreaElement>(null)
   const thread = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
-  const current = useRef<AbortController | null>(null)
-  const last = turns.at(-1)
-  const sending = !!last?.status
+  const stopReply = useRef(coach.stop)
   const include = !!topic && shared === lesson
 
   useEffect(() => {
@@ -104,7 +82,7 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
     else input.current?.focus({ preventScroll: true })
   }, [open, wardrobe])
 
-  useEffect(() => () => current.current?.abort(), [open])
+  useEffect(() => () => stopReply.current(), [open])
 
   useLayoutEffect(() => {
     const el = thread.current
@@ -114,19 +92,14 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
   }, [open, turns, wardrobe])
 
   function clear() {
-    current.current?.abort()
-    current.current = null
-    setTurns([])
+    coach.clear()
     setDraft("")
-    setWarning("")
     setShared(undefined)
     input.current?.focus()
   }
 
-  async function send(text: string, retry?: Turn) {
-    const question = text.trim()
-    if (current.current || !question || question.length > 1500) return
-    const previous = retry ? turns.slice(0, -1) : turns
+  function send(text: string, retry?: CoachTurn) {
+    if (!coach.canSend(text)) return
     const context: CoachContext = {
       ...(retry?.context ?? {
         page,
@@ -137,46 +110,13 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
       }),
       learningSummary: shareLearning ? true : undefined,
     }
-    const controller = new AbortController()
-    current.current = controller
     follow.current = true
-    setWarning("")
     if (!retry) {
       setDraft("")
       setShared(undefined)
     }
-    let pending: Turn = { question, context, answer: "", links: [], status: "Thinking…" }
-    const update = (change: Partial<Turn>) => {
-      if (current.current !== controller) return
-      pending = { ...pending, ...change }
-      setTurns([...previous, pending])
-    }
-    setTurns([...previous, pending])
+    void coach.send(text, context, retry)
     input.current?.focus({ preventScroll: true })
-    try {
-      const messages: CoachMessage[] = [...history(previous), { role: "user", content: question }]
-      for await (const event of askCoach(messages, context, controller.signal)) {
-        if (current.current !== controller) return
-        if (event.type === "invalid") {
-          setTurns(previous)
-          setWarning(event.text)
-          return
-        }
-        if (event.type === "status") update({ status: event.text })
-        if (event.type === "delta") update({ answer: pending.answer + event.text })
-        if (event.type === "done") update({ links: event.links, status: undefined })
-        if (event.type === "error" || event.type === "plan") {
-          update({ error: event.text, needsPlan: event.type === "plan", status: undefined })
-        }
-      }
-    } catch {
-      update({
-        error: controller.signal.aborted ? "Response stopped." : "The reply was interrupted.",
-        status: undefined,
-      })
-    } finally {
-      if (current.current === controller) current.current = null
-    }
   }
 
   const mood = sending ? "think" : last?.error ? "hello" : "cheer"
@@ -219,7 +159,7 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
             height={43}
           />
         )}
-        <div {...handle} className={styles.handle} title="Drag to move · Double-click to reset">
+        <div {...handle} className={styles.handle} title="Drag to move, double-click to reset">
           <h2>{wardrobe ? "Customize Mochi" : "Ask Mochi"}</h2>
           {!wardrobe && <span>{coachPageLabel(page)}</span>}
         </div>
@@ -305,29 +245,11 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
                     {turn.status}
                   </p>
                 )}
-                {turn.links.map((link) => (
-                  <Link key={link.href} className={styles.link} href={link.href} onNavigate={onNavigate}>
-                    {link.label}
-                    <ArrowRight size={18} aria-hidden />
-                  </Link>
-                ))}
-                {turn.error && (
-                  <div className={styles.error}>
-                    <span role="alert">{turn.error}</span>
-                    {turn.needsPlan ? (
-                      <Link className="text-link" href="/pricing" onNavigate={onNavigate}>
-                        See plans
-                      </Link>
-                    ) : (
-                      last === turn && (
-                        <button type="button" onClick={() => send(turn.question, turn)}>
-                          <RotateCcw size={16} aria-hidden />
-                          Retry
-                        </button>
-                      )
-                    )}
-                  </div>
-                )}
+                <TurnFooter
+                  turn={turn}
+                  onNavigate={onNavigate}
+                  onRetry={last === turn ? () => send(turn.question, turn) : undefined}
+                />
               </div>
             ))}
           </div>
@@ -338,7 +260,7 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
             className={styles.composer}
             onSubmit={(e) => {
               e.preventDefault()
-              void send(draft)
+              send(draft)
             }}
           >
             {warning && (
@@ -367,23 +289,18 @@ export function CoachPanel({ open, onClose, onNavigate, navigation, wardrobe, ba
                 placeholder="Ask about Japanese…"
                 ref={input}
                 rows={2}
-                maxLength={1500}
+                maxLength={questionLimit}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()
-                    if (!sending) void send(draft)
+                    if (!sending) send(draft)
                   }
                 }}
               />
               {sending ? (
-                <button
-                  type="button"
-                  aria-label="Stop response"
-                  title="Stop response"
-                  onClick={() => current.current?.abort()}
-                >
+                <button type="button" aria-label="Stop response" title="Stop response" onClick={coach.stop}>
                   <Square size={17} fill="currentColor" aria-hidden />
                 </button>
               ) : (

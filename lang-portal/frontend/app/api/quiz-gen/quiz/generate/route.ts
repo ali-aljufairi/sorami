@@ -1,6 +1,6 @@
 import { generateObject } from "ai"
 import { z } from "zod"
-import { tutorModel } from "@/ai/providers"
+import { luna } from "@/ai/providers"
 import { generationLimit } from "@/lib/server/generation-limit"
 import { readJson } from "@/lib/server/request-body"
 import { studyAccess } from "@/lib/server/study-access"
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (body instanceof Response) return body
   const config = settings.safeParse(body)
   if (!config.success) return Response.json({ error: "Invalid quiz settings" }, { status: 400 })
-  if (!process.env.GROQ_API_KEY?.trim())
+  if (!process.env.OPENAI_API_KEY?.trim())
     return Response.json({ error: "Quiz generation is unavailable" }, { status: 503 })
   const release = reserveQuiz(session.userId)
   if (!release) return Response.json({ error: "Try again in a minute" }, { status: 429 })
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(55_000)])
   try {
     const { object } = await generateObject({
-      ...tutorModel("fast"),
+      ...luna("low"),
       maxRetries: 0,
       abortSignal: signal,
       maxOutputTokens: 2048 + count * 460,

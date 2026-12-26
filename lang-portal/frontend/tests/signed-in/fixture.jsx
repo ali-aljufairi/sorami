@@ -25,6 +25,7 @@ import Kanji from "@/app/srs-review/kanji/page"
 import KanjiPractice from "@/app/study/kanji/page"
 import WordsPractice from "@/app/study/words/page"
 import Courses from "@/app/study/courses/page"
+import LevelTest from "@/app/study/level-test/page"
 import Flashcards from "@/app/study/flashcards/page"
 import Vocabulary from "@/app/vocabulary/page"
 import Groups from "@/app/groups/page"
@@ -53,11 +54,11 @@ const pages = {
   "/study/words": WordsPractice,
   "/study/kanji": KanjiPractice,
   "/study/courses": Courses,
+  "/study/level-test": LevelTest,
   "/study/flashcards": Flashcards,
   "/groups": Groups,
   "/grammar": GrammarLibrary,
   "/vocabulary": Vocabulary,
-  "/settings": SettingsPage,
 }
 const startup = window.scenario.dashboardStart
 if (window.scenario.streamPlan) {
@@ -87,10 +88,10 @@ function Fixture() {
         </Suspense>
       </ClientLayout>
     )
-  if (path.startsWith("/settings/"))
+  if (path === "/settings" || path.startsWith("/settings/"))
     return (
       <ClientLayout startup={startup} voiceAvailable={window.scenario.voiceAvailable}>
-        <SettingsPage section={path.split("/")[2]} />
+        <SettingsPage />
       </ClientLayout>
     )
   const Page = /^\/grammar\/[^/]+$/.test(path) ? GrammarPoint : pages[path]

@@ -7,6 +7,8 @@ import { Setup } from "@/components/study/practice/setup"
 import { initialPreferences, remember, type Preferences } from "@/components/study/practice/preferences"
 import type { Subject } from "@/components/study/practice/session"
 import { WordBuilderSettings } from "./word-builder-settings"
+import { useAutoAdvanceSetting } from "@/components/study/auto-advance"
+import { Switch } from "@/components/ui/switch"
 import { SoundToggle } from "@/components/study/sound-toggle"
 import styles from "./settings.module.css"
 
@@ -25,6 +27,7 @@ export default function PracticeSettings({ initialActivity }: { initialActivity?
 
 function PracticeForm({ userId, initialActivity }: { userId: string; initialActivity?: string }) {
   const settings = useUserSettings()
+  const [autoAdvance, setAutoAdvance] = useAutoAdvanceSetting()
   const [selected, setSelected] = useState(initialActivity)
   const { id, label } = activities.find((activity) => activity.id === selected) ?? activities[0]
   const [drafts, setDrafts] = useState<Partial<Record<Subject, Preferences>>>({})
@@ -43,14 +46,18 @@ function PracticeForm({ userId, initialActivity }: { userId: string; initialActi
       <div className={styles.row}>
         <div>
           <h3>Study sounds</h3>
-          <p>Play short tones for answers and completed lessons on this device.</p>
         </div>
         <SoundToggle showState className="justify-self-start text-primary" />
       </div>
       <div className={styles.row}>
         <div>
+          <label htmlFor="auto-advance">Move on after a correct answer</label>
+        </div>
+        <Switch id="auto-advance" checked={autoAdvance} onCheckedChange={setAutoAdvance} />
+      </div>
+      <div className={styles.row}>
+        <div>
           <label htmlFor="activity">Practice activity</label>
-          <p>Choose the defaults for each activity on this device.</p>
         </div>
         <select
           id="activity"

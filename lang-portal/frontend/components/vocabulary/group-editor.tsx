@@ -2,24 +2,19 @@
 
 import { useState } from "react"
 import { Pencil, Plus } from "lucide-react"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { type LibraryGroup, useSaveGroup } from "@/hooks/api/useGroup"
 import styles from "./library.module.css"
 
 export function GroupEditor({
   group,
   groups,
+  quiet,
   onSave,
 }: {
   group?: LibraryGroup
   groups: LibraryGroup[]
+  quiet?: boolean
   onSave?: (group: LibraryGroup) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -31,24 +26,20 @@ export function GroupEditor({
             <Pencil size={17} aria-hidden />
           </button>
         ) : (
-          <button type="button" className={styles.button}>
+          <button type="button" className={quiet ? styles.action : styles.button}>
             <Plus size={18} aria-hidden />
             New group
           </button>
         )}
       </DialogTrigger>
       <DialogContent
-        className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-none shadow-none sm:rounded-none"
+        className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-none sm:rounded-none"
+        aria-describedby={undefined}
         overlayClassName="bg-black/35"
       >
         <DialogTitle className="pr-8 text-2xl tracking-tight">
           {group ? "Edit group" : "New group"}
         </DialogTitle>
-        <DialogDescription>
-          {group
-            ? "Change the name or description without affecting the items in this group."
-            : "Keep words and kanji together for a lesson or topic."}
-        </DialogDescription>
         <GroupForm
           key={group?.id}
           group={group}
@@ -63,13 +54,15 @@ export function GroupEditor({
   )
 }
 
-function GroupForm({
+export function GroupForm({
   group,
   groups,
+  onCancel,
   onSave,
 }: {
   group?: LibraryGroup
   groups: LibraryGroup[]
+  onCancel?: () => void
   onSave: (group: LibraryGroup) => void
 }) {
   const [name, setName] = useState(group?.name ?? "")
@@ -102,6 +95,7 @@ function GroupForm({
         <input
           className={styles.field}
           required
+          autoFocus={!!onCancel}
           value={name}
           disabled={save.isPending}
           onChange={(event) => setName(event.target.value)}
@@ -124,11 +118,17 @@ function GroupForm({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-4">
-        <DialogClose asChild>
-          <button type="button" className={styles.action}>
+        {onCancel ? (
+          <button type="button" className={styles.action} onClick={onCancel}>
             Cancel
           </button>
-        </DialogClose>
+        ) : (
+          <DialogClose asChild>
+            <button type="button" className={styles.action}>
+              Cancel
+            </button>
+          </DialogClose>
+        )}
         <button className={styles.button} type="submit" disabled={disabled}>
           {save.isPending ? "Saving…" : group ? "Save changes" : "Create group"}
         </button>

@@ -1,15 +1,8 @@
 "use client"
 
 import { use } from "react"
-import { Chat } from "@/components/study/chat-study"
-import { SessionLayout, useSessionProps } from "@/components/study/session-layout"
+import { MochiChat } from "@/components/chat/mochi-chat"
 
 export default function ChatPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params)
-  const sessionProps = useSessionProps(id)
-  return (
-    <SessionLayout title="Chat tutor" workspace>
-      <Chat {...sessionProps} />
-    </SessionLayout>
-  )
+  return <MochiChat chatId={use(params).id} />
 }

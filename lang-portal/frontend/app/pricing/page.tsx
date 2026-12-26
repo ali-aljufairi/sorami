@@ -32,7 +32,6 @@ export default function PricingPage() {
             <h1>
               Plans &amp; <span>pricing</span>
             </h1>
-            <p>Choose a plan for your Japanese practice.</p>
           </div>
           <div className={styles.art} aria-hidden="true">
             <svg viewBox="0 0 480 280" fill="none">

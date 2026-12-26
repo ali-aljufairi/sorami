@@ -28,6 +28,7 @@ const knownPages = new Set([
   "/study/flashcards/words",
   "/study/grammar",
   "/study/kanji",
+  "/study/level-test",
   "/study/reading",
   "/study/word-builder",
   "/study/words",

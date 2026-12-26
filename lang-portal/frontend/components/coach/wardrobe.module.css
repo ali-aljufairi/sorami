@@ -70,7 +70,6 @@
 .tabs button[aria-selected="true"] {
   border-color: var(--primary);
   color: var(--primary);
-  font-weight: 670;
 }
 .options {
   display: grid;

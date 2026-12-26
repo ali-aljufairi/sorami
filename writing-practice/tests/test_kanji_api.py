@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 os.environ.setdefault("GOOGLE_API_KEY", "test-google-key")
-os.environ.setdefault("GROQ_API_KEY", "test-groq-key")
+os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 
 import api as writing_api
 

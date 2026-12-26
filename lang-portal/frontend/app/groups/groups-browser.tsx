@@ -92,7 +92,11 @@ export function GroupsBrowser() {
     <div className={styles.library} key={userId}>
       <LibraryHeader current="groups">
         {query.isSuccess && (
-          <GroupEditor groups={groups} onSave={(group) => changeFilters({ group: group.id, q: null })} />
+          <GroupEditor
+            groups={groups}
+            quiet={!!selected}
+            onSave={(group) => changeFilters({ group: group.id, q: null })}
+          />
         )}
       </LibraryHeader>
       {unavailable && <InlineError retry={profile.refetch}>Couldn’t load your favorite group.</InlineError>}
@@ -117,9 +121,7 @@ export function GroupsBrowser() {
             </div>
           </div>
           {selected.description && (
-            <p className="mt-2 max-w-prose whitespace-pre-wrap text-muted-foreground">
-              {selected.description}
-            </p>
+            <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{selected.description}</p>
           )}
           <GroupMembers key={selected.id} group={selected} />
           <DeleteGroupDialog key={`delete-${selected.id}`} group={selected} deletion={deletion} />
@@ -131,16 +133,11 @@ export function GroupsBrowser() {
           </Link>
         </LibraryState>
       ) : !groups.length ? (
-        <LibraryState title="Create your first group">
-          <p>Collect words and kanji for a lesson, a trip or a JLPT level.</p>
-        </LibraryState>
+        <LibraryState title="Create your first group" />
       ) : (
         <>
           <div className={styles.toolbar}>
             <LibrarySearch label="Search groups" value={search} />
-            <p className="max-w-prose text-sm text-muted-foreground">
-              Star a group to save vocabulary there with one tap.
-            </p>
           </div>
           <div className={styles.summary} role="status">
             <span>
@@ -158,27 +155,25 @@ export function GroupsBrowser() {
               {filtered.map((group) => (
                 <li
                   key={group.id}
-                  className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-border py-4 sm:py-5"
+                  className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-border py-4 sm:py-5"
                 >
                   <Link
                     href={`/vocabulary?group=${group.id}`}
-                    className="group flex min-w-0 flex-[1_1_18rem] items-start gap-4"
+                    className="group flex min-w-0 flex-[1_1_18rem] items-start gap-4 after:absolute after:inset-0"
                   >
                     <Folder aria-hidden className="mt-1 size-6 shrink-0 text-primary" strokeWidth={1.7} />
                     <div className="min-w-0">
                       <h2 className="text-xl font-semibold tracking-tight group-hover:text-primary">
                         {group.name}
                       </h2>
-                      {group.description && (
-                        <p className="mt-1 max-w-prose text-muted-foreground">{group.description}</p>
-                      )}
+                      {group.description && <p className="mt-1 text-muted-foreground">{group.description}</p>}
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {group.word_count} {group.word_count === 1 ? "word" : "words"} · {group.kanji_count}{" "}
+                        {group.word_count} {group.word_count === 1 ? "word" : "words"} and {group.kanji_count}{" "}
                         kanji
                       </p>
                     </div>
                   </Link>
-                  <div className="ml-auto flex items-center">
+                  <div className="relative z-10 ml-auto flex items-center">
                     {favoriteButton(group)}
                     <GroupEditor group={group} groups={groups} />
                     <Link
@@ -221,7 +216,7 @@ function DeleteGroupDialog({
           <Trash2 size={17} aria-hidden /> Delete group
         </button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-sm shadow-none">
+      <AlertDialogContent className="max-h-[90dvh] w-[min(30rem,92vw)] overflow-y-auto rounded-none sm:rounded-none">
         <AlertDialogTitle>Delete {group.name}?</AlertDialogTitle>
         <AlertDialogDescription>Your words, kanji and study progress will be kept.</AlertDialogDescription>
         {deletion.isError && (
@@ -297,12 +292,10 @@ function GroupMembers({ group }: { group: LibraryGroup }) {
         <LibraryLoading label="Loading group items…" />
       ) : !result.items.length ? (
         <LibraryState title={search.trim() ? "No matching items" : "This group is empty"}>
-          {search.trim() ? (
+          {search.trim() && (
             <button type="button" className={styles.action} onClick={() => changeFilters({ q: null })}>
               Clear search
             </button>
-          ) : (
-            <p>Use Add items to choose words and kanji from your library.</p>
           )}
         </LibraryState>
       ) : (
@@ -335,8 +328,8 @@ function GroupMembers({ group }: { group: LibraryGroup }) {
                       )}
                     </div>
                     <div>
-                      <span className={styles.kicker + " mr-3"}>{entry.kind}</span>
                       {meaning}
+                      <span className={styles.level + " ml-3 capitalize"}>{entry.kind}</span>
                     </div>
                   </div>
                   <button

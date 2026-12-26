@@ -285,6 +285,7 @@ function PracticeSession({
                   : undefined
               }
               answer={picks[index]}
+              paused={editing}
               onPick={(i) => {
                 if (!editing)
                   setPicks((previous) => (previous.length === index ? [...previous, i] : previous))

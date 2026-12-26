@@ -24,7 +24,7 @@ Sorami is a **production-grade microservices platform** for Japanese language le
 ### Core Components
 
 - **lang-portal**: Central Go+Next.js web application with SQLite→PostgreSQL migration in progress
-- **agent**: AI shopping/search assistant using LangGraph and Groq LLM
+- **agent**: AI shopping/search assistant using LangGraph and GPT-6 Luna
 - **listening-comp**: JLPT audio comprehension using RAG
 - **quiz-gen**: AI-powered quiz generation for language tests
 - **vocab-importer**: Vocabulary extraction and management
@@ -91,7 +91,8 @@ uv run streamlit run main.py  # Streamlit interface
 ### Common Libraries
 
 - **LangChain/LangGraph**: Agent frameworks (see `agent/graph.py`)
-- **Groq API**: Primary LLM provider for most services
+- **OpenAI API**: GPT-6 Luna for all text features
+- **Groq API**: Speech transcription
 - **Pydantic models**: Data validation in `models/schemas.py` files
 
 ### Service Communication

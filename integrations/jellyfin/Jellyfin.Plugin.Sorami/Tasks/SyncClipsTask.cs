@@ -4,7 +4,7 @@ using MediaBrowser.Model.Tasks;
 
 namespace Jellyfin.Plugin.Sorami.Tasks;
 
-/// <summary>Shows up under Dashboard, Scheduled Tasks, and runs once a day by default.</summary>
+/// <summary>Shows up under Dashboard, Scheduled Tasks, and checks for new choices every half hour.</summary>
 public sealed class SyncClipsTask(ClipSync sync) : IScheduledTask
 {
     public string Name => "Sync Sorami clips";
@@ -49,7 +49,7 @@ public sealed class SyncClipsTask(ClipSync sync) : IScheduledTask
         yield return new TaskTriggerInfo
         {
             Type = TaskTriggerInfoType.IntervalTrigger,
-            IntervalTicks = TimeSpan.FromHours(24).Ticks,
+            IntervalTicks = TimeSpan.FromMinutes(30).Ticks,
         };
     }
 }

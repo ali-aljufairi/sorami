@@ -167,7 +167,7 @@ async function groupEditor(page) {
   await expect(button(page, "Remove 山 from Travel")).toBeVisible()
   await inspect(page)
   await link(page, "All groups").click()
-  await expect(link(page, "Travel Trip to Kyoto 1 word · 1 kanji")).toBeVisible()
+  await expect(link(page, "Travel Trip to Kyoto 1 word and 1 kanji")).toBeVisible()
   const writes = (await calls(page)).filter((row) => row.method !== "get")
   assert.deepEqual(
     writes.map((row) => row.path.replace("/api/langportal/", "")),
@@ -195,7 +195,7 @@ async function firstFavorite(page) {
   const nav = page.getByRole("navigation", { name: "Study navigation" })
   await button(nav, "Library").click()
   await link(nav, "Groups").click()
-  await expect(link(page, "Favorites 1 word · 0 kanji")).toBeVisible()
+  await expect(link(page, "Favorites 1 word and 0 kanji")).toBeVisible()
   const writes = (await calls(page)).filter((row) => row.method !== "get")
   assert.deepEqual(
     writes.map((row) => row.body ?? row.patch),
@@ -373,7 +373,6 @@ async function grammar(page) {
   await button(page, "Hide English").click()
   await expect(page.getByText("It is a mountain.")).toHaveCount(0)
   const learn = button(page, "Mark as learned")
-  await expect(page.getByText("Find it later with the Learned filter.")).toBeVisible()
   await learn.click()
   await expect(page.getByText("Couldn’t confirm your progress. Try again.")).toBeVisible()
   const saved = link(page, "View learned grammar")
@@ -515,7 +514,7 @@ async function grammarRelations(page, { theme }) {
 
   const examples = heading(page, "Examples").locator("../..")
   const related = heading(page, "Related grammar").locator("..")
-  await expect(examples.locator("ol > li > span")).toHaveText(["01", "02"])
+  await expect(examples.locator("ol > li")).toHaveCount(2)
   await expect(examples.getByRole("button", { name: "Play audio" })).toHaveCount(2)
   await expect(examples.getByText("How far will you go?", { exact: true })).toBeVisible()
   await expect(related.locator("ul > li > p[lang=ja]")).toHaveText(["までに", "Verb + まで"])

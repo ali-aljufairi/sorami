@@ -4,7 +4,7 @@ FastAPI implementation
 """
 
 from auth import get_user_id_from_claims, verify_bearer
-from config import GROQ_API_KEY
+from config import OPENAI_API_KEY
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,7 +31,7 @@ api.add_middleware(
 def check_api_keys():
     """Check if required API keys are set."""
     api_keys = {
-        "GROQ_API_KEY": GROQ_API_KEY,
+        "OPENAI_API_KEY": OPENAI_API_KEY,
     }
     missing_keys = [key for key, value in api_keys.items() if not value]
     return missing_keys

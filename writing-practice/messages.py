@@ -1,6 +1,6 @@
 """
 Message templates for the Japanese learning application.
-These are used with Groq API for different functionalities.
+These are used with OpenAI for different functionalities.
 """
 
 SENTENCE_SYSTEM_MESSAGE = """You are a Japanese language teacher. Generate natural, simple Japanese sentences using the provided word.

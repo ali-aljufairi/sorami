@@ -15,10 +15,7 @@ export default function LessonsPage() {
     <div className={"wrap " + styles.index}>
       <div className={styles.learnHead}>
         <div>
-          <h1>Where will you start?</h1>
-          <p>
-            Start with five hiragana or pick any JLPT vocabulary sample. Listen first, then test yourself.
-          </p>
+          <h1>Free lessons</h1>
           <p>{freeLessonHistoryNotice}</p>
         </div>
         <Image src="/mochi/hello.svg" width={186} height={165} alt="Mochi waves hello" priority />

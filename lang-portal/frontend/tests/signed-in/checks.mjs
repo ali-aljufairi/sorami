@@ -10,6 +10,7 @@ import { pronunciation } from "./pronunciation.mjs"
 import { libraryCases } from "./library.mjs"
 import { clipCases } from "./clips.mjs"
 import { quizCases } from "./quiz.mjs"
+import { levelTestCases } from "./level-test.mjs"
 import { kanjiFieldsCases } from "./kanji-fields.mjs"
 import { chatCases } from "./chat.mjs"
 import { coachCases } from "./coach.mjs"
@@ -48,6 +49,11 @@ const waitingPlan = () => ({
   recordTimings: true,
 })
 
+const otherReads = async (page) =>
+  (await page.evaluate(() => window.calls)).filter(
+    ({ path }) => path !== "/api/langportal/chat/sessions/chat-fixture",
+  )
+
 async function openPendingTutor(page, scenario) {
   scenario.dashboardStart.fetchedAt = Date.now()
   await visit(page, "/study/chat/chat-fixture")
@@ -55,7 +61,7 @@ async function openPendingTutor(page, scenario) {
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   )
-  await expect(page.getByRole("textbox", { name: "Message the tutor" })).toHaveCount(0)
+  await expect(page.getByRole("textbox", { name: "Message Mochi" })).toHaveCount(0)
   assert.deepEqual(await page.evaluate(() => window.calls), [])
   assert.equal(
     await page.evaluate(() => window.timings?.some((t) => t.name === "sorami.page_data_ready") ?? false),
@@ -117,7 +123,7 @@ async function dailyUpdates(page) {
   await expect(dialog.getByRole("alert")).toBeVisible()
   await expect(count).toHaveValue("16")
   await button(page, "Save count").click()
-  await expect(page.getByText("16 reviews today · Goal 15 · Adjusted")).toBeVisible()
+  await expect(page.getByText("16 of 15 reviews today (adjusted)")).toBeVisible()
   await switchToDark(page)
   await bell.click()
   await expect(dialog).toContainText("Daily review goal reached")
@@ -130,7 +136,7 @@ async function dailyUpdates(page) {
   await button(page, "Save count").click()
   await expect(page.getByText("7 of 15 reviews today")).toBeVisible()
   await bell.click()
-  await dialog.getByRole("link", { name: /Open review/ }).click()
+  await dialog.getByRole("link", { name: /3 reviews are due/ }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page).toHaveURL(origin + "/srs-review")
 }
@@ -155,7 +161,7 @@ async function study(page, scenario) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible()
   }
   for (const [name, count] of [
-    ["JLPT", 4],
+    ["Read & review", 5],
     ["Speak & write", 3],
     ["Get help", 2],
     ["All", 10],
@@ -164,8 +170,7 @@ async function study(page, scenario) {
     await expect(rows).toHaveCount(count)
   }
   await button(page, "Reorder").click()
-  await expect(page.getByText(/A custom order shows activities in one list/)).toBeVisible()
-  await expect(page.getByText(/Choose Reset and then Done to restore categories/)).toBeVisible()
+  await expect(button(page, "Reset")).toHaveAccessibleDescription("Restore categories")
   await inspect(page)
   await switchToDark(page)
   await inspect(page)
@@ -192,7 +197,6 @@ async function study(page, scenario) {
   await expect(page.locator("p[aria-live=polite]")).toContainText("position 2")
   await button(page, "Done").click()
   await expect(page.getByRole("heading", { name: "Read & review" })).toHaveCount(0)
-  await expect(page.getByText(/choose Reorder, Reset, then Done/)).toBeVisible()
   scenario.userId = "second-learner"
   await page.reload()
   await expect(first).toHaveAttribute("data-study-type", "words")
@@ -205,7 +209,7 @@ async function study(page, scenario) {
   await expect(first).toHaveAttribute("data-study-type", "words")
   await expect(page.getByRole("heading", { name: "Read & review" })).toBeVisible()
   await button(page, "Get help").click()
-  const tutor = page.locator("#study-card-chat").getByRole("button", { name: /^Chat tutor/ })
+  const tutor = page.locator("#study-card-chat").getByRole("button", { name: /^Chat with Mochi/ })
   await tutor.focus()
   const prepared = await page.evaluate(() => window.warmedStudyRoutes.at(-1))
   await tutor.click()
@@ -247,7 +251,7 @@ async function commandSearch(page) {
     "the complete search hint should fit next to the close button",
   )
   for (const [value, name] of [
-    ["かんじ", "Practice · Kanji"],
+    ["かんじ", "Kanji practice"],
     ["srs", "Review"],
     ["vocab list", "Vocabulary"],
     ["trial code", "Billing"],
@@ -644,23 +648,21 @@ test("offline signed-in components", { concurrency }, async (t) => {
       },
     ],
     ...quizCases,
+    ...levelTestCases,
     [
-      "verified Chat opens with no browser reads while the full Clerk session is loading",
+      "verified Chat opens with only its own saved messages while the full Clerk session is loading",
       { dashboardStart: initialDashboard(), recordTimings: true, delaySession: true },
       async (page, scenario) => {
         scenario.dashboardStart.fetchedAt = Date.now()
         await visit(page, "/study/chat/chat-fixture")
-        const input = page.getByRole("textbox", { name: "Message the tutor" })
+        const input = page.getByRole("textbox", { name: "Message Mochi" })
         await input.fill("Draft for this account")
         await expect(button(page, "Send message")).toBeEnabled()
         await expect
           .poll(() => page.evaluate(() => window.timings?.some((t) => t.name === "sorami.chat_input_ready")))
           .toBe(true)
-        const { calls, timings } = await page.evaluate(() => ({
-          calls: window.calls,
-          timings: window.timings,
-        }))
-        assert.deepEqual(calls, [])
+        const timings = await page.evaluate(() => window.timings)
+        assert.deepEqual(await otherReads(page), [])
         assert.equal(
           timings.some((t) => t.name === "sorami.session_ready"),
           false,
@@ -684,17 +686,17 @@ test("offline signed-in components", { concurrency }, async (t) => {
         scenario.dashboardStart.fetchedAt = Date.now()
         await visit(page, "/study/chat/chat-fixture")
         await expect(link(page, "Compare plans")).toBeVisible()
-        await expect(page.getByRole("textbox", { name: "Message the tutor" })).toHaveCount(0)
+        await expect(page.getByRole("textbox", { name: "Message Mochi" })).toHaveCount(0)
         assert.deepEqual(await page.evaluate(() => window.calls), [])
       },
     ],
     [
-      "a streamed plan opens Chat without a second request or an early ready sample",
+      "a streamed plan opens Chat without a second plan request or an early ready sample",
       { ...waitingPlan(), plan: "free", delaySession: true },
       async (page, scenario) => {
         await openPendingTutor(page, scenario)
         await page.evaluate(() => window.finishPlan({ plan: "pro" }))
-        await page.getByRole("textbox", { name: "Message the tutor" }).fill("Local draft")
+        await page.getByRole("textbox", { name: "Message Mochi" }).fill("Local draft")
         await expect(button(page, "Send message")).toBeEnabled()
         await expect
           .poll(() =>
@@ -703,7 +705,7 @@ test("offline signed-in components", { concurrency }, async (t) => {
             ),
           )
           .toBe("pending_plan")
-        assert.deepEqual(await page.evaluate(() => window.calls), [])
+        assert.deepEqual(await otherReads(page), [])
         await page.evaluate(() => {
           window.dispatchEvent(new Event("visibilitychange"))
         })
@@ -723,16 +725,13 @@ test("offline signed-in components", { concurrency }, async (t) => {
         await expect
           .poll(() => page.evaluate(() => window.timings?.some((t) => t.name === "sorami.page_data_ready")))
           .toBe(true)
-        const { timings, calls } = await page.evaluate(() => ({
-          timings: window.timings,
-          calls: window.calls,
-        }))
+        const timings = await page.evaluate(() => window.timings)
         const ready = timings.find((t) => t.name === "sorami.page_data_ready")
         const input = timings.find((t) => t.name === "sorami.chat_input_ready")
         assert.equal(ready.attributes.startup, "pending_plan")
         assert.ok(input && input.value <= ready.value)
-        assert.deepEqual(calls, [])
-        await page.getByRole("textbox", { name: "Message the tutor" }).fill("日本語")
+        assert.deepEqual(await otherReads(page), [])
+        await page.getByRole("textbox", { name: "Message Mochi" }).fill("日本語")
         await expect(button(page, "Send message")).toBeEnabled()
         await link(page, "Study activities").click()
         await expect(page).toHaveURL(origin + "/study")
@@ -757,7 +756,7 @@ test("offline signed-in components", { concurrency }, async (t) => {
         await expect(link(page, "Compare plans")).toBeVisible()
         await page.evaluate(() => window.finishPlan({ plan: "pro" }))
         await expect(link(page, "Compare plans")).toBeVisible()
-        await expect(page.getByRole("textbox", { name: "Message the tutor" })).toHaveCount(0)
+        await expect(page.getByRole("textbox", { name: "Message Mochi" })).toHaveCount(0)
         assert.equal(
           await page.evaluate(() => window.calls.filter((c) => c.path.endsWith("/subscription/plan")).length),
           1,
@@ -973,13 +972,12 @@ test("offline signed-in components", { concurrency }, async (t) => {
       },
     ],
     [
-      "Study planner states when the plan will be emailed and available to read",
+      "Study planner states where the plan will be emailed",
       { email: "learner@sorami.example" },
       async (page) => {
         await visit(page, "/study/agent/planner-fixture")
         await expect(button(page, "Create and email plan")).toBeEnabled()
         await expect(page.getByText("learner@sorami.example")).toBeVisible()
-        await expect(page.getByText(/You can read it here after sending/)).toBeVisible()
         assert.equal(await page.evaluate(() => window.calls.some((call) => call.method === "post")), false)
       },
     ],

@@ -31,7 +31,7 @@ export default function Lesson({ lesson }: { lesson: IntroLesson }) {
   const choices = useRef<HTMLDivElement>(null)
   const feedback = useRef<HTMLDivElement>(null)
   const current = words[step]
-  useLessonTopic(current ? lesson.heading + " · " + current[0] : lesson.summary)
+  useLessonTopic(current ? lesson.heading + ": " + current[0] : lesson.summary)
   useLayoutEffect(() => {
     const advance = feedback.current?.querySelector("button")
     if (guesses.length) {
@@ -208,7 +208,7 @@ export default function Lesson({ lesson }: { lesson: IntroLesson }) {
           {correct ? (
             <div>
               <strong>That’s right!</strong> <span lang="ja">{example}</span>
-              {visible && " · " + meaning}
+              {visible && <span className="block">{meaning}</span>}
             </div>
           ) : retry ? (
             <div>

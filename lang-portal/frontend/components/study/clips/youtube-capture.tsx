@@ -140,7 +140,13 @@ export function YouTubeCapture({
     <div className="space-y-3">
       <div ref={container} />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="action" disabled={status !== "ready"} onClick={capture}>
+        <button
+          type="button"
+          className="action quiet"
+          title="Sets the start and end times"
+          disabled={status !== "ready"}
+          onClick={capture}
+        >
           Use last 8 seconds
         </button>
         <p className="text-sm text-muted-foreground" role="status">
@@ -148,7 +154,7 @@ export function YouTubeCapture({
             ? "Player unavailable. Try another video or use a subtitle file."
             : short
               ? "Play at least half a second first."
-              : "Play a line, then capture it to set both times."}
+              : ""}
         </p>
       </div>
       <details>
@@ -186,7 +192,7 @@ export function YouTubeCapture({
               </option>
               {cues.map((cue, i) => (
                 <option key={i} value={i}>
-                  {cue.start} · {cue.japanese}
+                  {cue.start} {cue.japanese}
                 </option>
               ))}
             </select>

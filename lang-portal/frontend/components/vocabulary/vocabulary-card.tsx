@@ -56,7 +56,7 @@ export function VocabularyCard({ entry, children }: { entry: UnifiedItem; childr
           </p>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-          {!!entry.item.jlpt && <span className={styles.kicker}>N{entry.item.jlpt}</span>}
+          {!!entry.item.jlpt && <span className={styles.level}>N{entry.item.jlpt}</span>}
           <span className="capitalize">{part || entry.kind}</span>
           {!!kanji?.stroke_count && (
             <span>

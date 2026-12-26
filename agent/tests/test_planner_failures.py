@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import requests
-from groq import GroqError
+from openai import OpenAIError
 from langchain_core.runnables import RunnableLambda
 
 
@@ -13,7 +13,7 @@ class PlannerFailureTests(unittest.TestCase):
     def setUp(self):
         config = SimpleNamespace(
             DEBUG=False,
-            llm=RunnableLambda(Mock(side_effect=GroqError("private model response"))),
+            llm=RunnableLambda(Mock(side_effect=OpenAIError("private model response"))),
             youtube=Mock(),
             tavily_client=Mock(),
         )
@@ -31,7 +31,7 @@ class PlannerFailureTests(unittest.TestCase):
         with self.assertLogs(level="ERROR") as logs:
             result = plan_generation_node(self.state)
         self.assertEqual(result, self.state)
-        self.assertIn("GroqError", str(logs.output))
+        self.assertIn("OpenAIError", str(logs.output))
         self.assertNotIn("private", str(logs.output))
 
     def test_optional_searches_recover_without_logging_queries(self):

@@ -121,7 +121,7 @@ export default async function HomePage() {
       <LevelPicker />
       <section className={styles.methods} id="practice">
         <div className="wrap">
-          <h2>Go beyond flashcards.</h2>
+          <h2>Ways to practice</h2>
           <div>
             {paths.map(([title, text, Icon]) => (
               <div key={title}>
@@ -138,10 +138,10 @@ export default async function HomePage() {
       </section>
       <section className={"wrap " + styles.signup}>
         <div>
-          <h2>Make Japanese a daily habit.</h2>
-          <p>Choose your goal, track progress and pick up where you left off.</p>
+          <h2>Save your progress</h2>
+          <p>Set a daily goal and continue where you left off on any device.</p>
         </div>
-        <StudyLink href="/sign-up" className="action">
+        <StudyLink href="/sign-up" className="action quiet">
           Create an account <ArrowRight />
         </StudyLink>
       </section>

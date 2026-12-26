@@ -131,14 +131,14 @@ export function StudyVideo({ src, poster, label, autoplay, onError, onEnded }: V
         className="group absolute inset-0 grid size-full cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
       >
         <span
-          className={`grid size-14 place-items-center rounded-full bg-black/65 text-white motion-safe:transition-opacity ${playing ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}
+          className={`grid size-14 place-items-center rounded-sm bg-black/65 text-white motion-safe:transition-opacity ${playing ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}
         >
           <Action className="size-7" fill={ended ? "none" : "currentColor"} aria-hidden />
         </span>
       </button>
       <button
         type="button"
-        className="absolute right-1 bottom-1 grid size-11 cursor-pointer place-items-center text-white drop-shadow-[0_1px_2px_black] hover:bg-black/45 focus-visible:outline-white"
+        className="absolute right-1 bottom-1 grid size-11 cursor-pointer place-items-center rounded-sm bg-black/65 text-white hover:bg-black focus-visible:outline-white"
         onClick={() => void fullscreen()}
         aria-label={expanded ? "Exit full screen" : "Full screen"}
       >

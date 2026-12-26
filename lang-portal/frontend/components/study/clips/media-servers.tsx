@@ -87,13 +87,9 @@ function CloudTranscription({ link, userId }: { link: MediaLink; userId: string 
       {confirm && (
         <div className="mt-2 space-y-1">
           <p>
-            Allow the Jellyfin plugin to send up to 30 seconds of audio per request to Sorami and Groq for
-            Japanese transcription? This requires Basic or Pro. Sorami saves the selected lines and timings.
-            Automated text may contain mistakes.
-          </p>
-          <p>
-            Also choose Sorami Cloud in the plugin. You can turn this off here at any time to stop new
-            requests.
+            For episodes without Japanese subtitles, Jellyfin sends short audio samples and the matching
+            English subtitles to Sorami, Groq and OpenAI. Sorami keeps the lines it can confirm. A few may
+            still be wrong. This needs Basic or Pro.
           </p>
           <div className="flex flex-wrap gap-x-5">
             <button
@@ -128,7 +124,7 @@ function CloudTranscription({ link, userId }: { link: MediaLink; userId: string 
 function Setup({ made, onDone }: { made: NewMediaLink; onDone: () => void }) {
   const origin = typeof window === "undefined" ? "" : window.location.origin
   return (
-    <section className="space-y-4 rounded-sm border border-border p-4" aria-labelledby="link-ready">
+    <section className="space-y-4" aria-labelledby="link-ready">
       <h3 id="link-ready" className="text-lg font-semibold">
         {made.link.name} is ready to connect
       </h3>
@@ -151,12 +147,11 @@ function Setup({ made, onDone }: { made: NewMediaLink; onDone: () => void }) {
           {origin ? <CopyField label="Sorami address" value={origin} /> : null}
         </li>
         <li>
-          For missing subtitles, set up the private speech service on your Jellyfin host or opt in to cloud
-          transcription on both sides. Transcription starts off.
+          Run Sync Sorami clips under Scheduled Tasks, or wait half an hour. Then choose your shows here.
         </li>
-        <li>Run the Sorami clip sync task once, or wait for its daily run.</li>
+        <li>For episodes without Japanese subtitles, turn on cloud transcription here.</li>
       </ol>
-      <button type="button" className="action" onClick={onDone}>
+      <button type="button" className="action quiet" onClick={onDone}>
         Done
       </button>
     </section>
@@ -200,10 +195,7 @@ export function MediaServers({ userId }: { userId: string }) {
           Your media servers
         </h2>
         <p className="text-muted-foreground">
-          The Jellyfin plugin uses Japanese subtitles first. For episodes without them, choose Private
-          transcription in the plugin to keep audio at home, or enable Sorami Cloud here and in Jellyfin.
-          Video stays on your server. Sorami saves lines, show details, timings and links. Private servers
-          work when this device can reach Jellyfin over HTTPS, including through Tailscale.
+          Video stays on your server. Sorami saves lines, show details, timings and links.
         </p>
       </div>
       {links.isLoading ? (
@@ -271,7 +263,7 @@ export function MediaServers({ userId }: { userId: string }) {
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          <button type="submit" className="action" disabled={create.isPending || !name.trim()}>
+          <button type="submit" className="action quiet" disabled={create.isPending || !name.trim()}>
             {create.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}
             <span>Link a server</span>
           </button>

@@ -25,24 +25,16 @@ func database(t *testing.T) *gorm.DB {
 			t.Error(err)
 		}
 	})
-	migration, err := os.ReadFile("../../database/migrations/00045_media_clips.sql")
-	if err != nil {
-		t.Fatal(err)
+	var up string
+	for _, name := range []string{"00045_media_clips", "00046_clip_transcription", "00055_review_clip_transcripts", "00059_media_shows"} {
+		migration, err := os.ReadFile("../../database/migrations/" + name + ".sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		statements, _, _ := strings.Cut(string(migration), "-- +goose Down")
+		up += statements
 	}
-	up, _, _ := strings.Cut(string(migration), "-- +goose Down")
-	transcription, err := os.ReadFile("../../database/migrations/00046_clip_transcription.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	extra, _, _ := strings.Cut(string(transcription), "-- +goose Down")
-	up += extra
-	review, err := os.ReadFile("../../database/migrations/00055_review_clip_transcripts.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	extra, _, _ = strings.Cut(string(review), "-- +goose Down")
-	up += extra
-	err = db.Exec(`CREATE TABLE users(id BIGINT PRIMARY KEY, clerk_id TEXT NOT NULL UNIQUE);
+	err := db.Exec(`CREATE TABLE users(id BIGINT PRIMARY KEY, clerk_id TEXT NOT NULL UNIQUE);
         INSERT INTO users VALUES (11,'learner1'),(22,'learner2');
         CREATE TYPE review_item_enum AS ENUM ('word');
         CREATE TABLE progress(user_id BIGINT, item_type review_item_enum, item_id INT, next_due TIMESTAMPTZ,
@@ -65,6 +57,10 @@ func app(db *gorm.DB) *fiber.App {
 		}
 		return c.Next()
 	}
+	a.Post("/shows", h.RequireToken, h.SyncShows)
+	a.Get("/shows", signedIn, h.Shows)
+	a.Put("/shows/:link/:show", signedIn, h.ChooseShow)
+	a.Put("/clips/:id/hidden", signedIn, h.HideClip)
 	a.Get("/library", signedIn, h.Library)
 	a.Get("/transcripts", signedIn, h.PendingTranscript)
 	a.Put("/transcripts/:id", signedIn, h.ReviewTranscript)

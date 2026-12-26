@@ -12,6 +12,7 @@ import (
 	"lang-portal/internal/handlers/group"
 	"lang-portal/internal/handlers/kanji"
 	"lang-portal/internal/handlers/mochi"
+	"lang-portal/internal/handlers/placement"
 	"lang-portal/internal/handlers/quiz"
 	"lang-portal/internal/handlers/session"
 	"lang-portal/internal/handlers/speech"
@@ -52,6 +53,7 @@ func (s *FiberServer) registerFiberRoutes(auth *clerkAuth) {
 	// here with the link token its learner made in Sorami.
 	clipHandler := clips.New(s.postgresDB)
 	s.App.Post("/api/internal/media-clips/sync", clipHandler.RequireToken, clipHandler.Sync)
+	s.App.Post("/api/internal/media-clips/shows", clipHandler.RequireToken, clipHandler.SyncShows)
 
 	dashboardHandler := dashboard.NewDashboardHandler(s.postgresDB)
 	if strings.ToLower(os.Getenv("APP_ENV")) != "prod" {
@@ -171,6 +173,9 @@ func (s *FiberServer) registerFiberRoutes(auth *clerkAuth) {
 		},
 	}), furigana.Handler(s.postgresDB))
 	s.App.Get("/api/langportal/clips/:id/playback", clipHandler.Playback)
+	s.App.Put("/api/langportal/clips/:id/hidden", clipHandler.HideClip)
+	s.App.Get("/api/langportal/clips/shows", clipHandler.Shows)
+	s.App.Put("/api/langportal/clips/shows/:link/:show", clipHandler.ChooseShow)
 	s.App.Get("/api/langportal/clips/links", clipHandler.Links)
 	s.App.Post("/api/langportal/clips/links", clipHandler.CreateLink)
 	s.App.Delete("/api/langportal/clips/links/:id", clipHandler.DeleteLink)
@@ -198,6 +203,12 @@ func (s *FiberServer) registerFiberRoutes(auth *clerkAuth) {
 	s.App.Post("/api/langportal/reading/submit", readingHandler.Submit)
 	s.App.Get("/api/langportal/reading/history", readingHandler.History)
 
+	placementHandler := placement.New(s.postgresDB)
+	s.App.Get("/api/langportal/level-test", placementHandler.Overview())
+	s.App.Post("/api/langportal/level-test/start", placementHandler.Start())
+	s.App.Get("/api/langportal/level-test/:id", placementHandler.Get())
+	s.App.Post("/api/langportal/level-test/:id/answers", placementHandler.Answer())
+
 	grammarStore := repositories.NewGrammarStore(s.postgresDB)
 	grammarBrowseHandler := grammar.NewGrammarBrowseHandler(grammarStore)
 	s.App.Get("/api/langportal/grammar", paid, grammarBrowseHandler.ListGrammarPoints)
@@ -208,6 +219,7 @@ func (s *FiberServer) registerFiberRoutes(auth *clerkAuth) {
 	chatHandler := chat.NewChatHandler(s.postgresDB)
 	s.App.Post("/api/langportal/chat/sessions", chatHandler.SaveChatSession)
 	s.App.Get("/api/langportal/chat/sessions", chatHandler.GetChatHistory)
+	s.App.Get("/api/langportal/chat/sessions/:id", chatHandler.GetChatSession)
 	s.App.Post("/api/langportal/chat/sessions/:id/assessment", chatHandler.SaveSkillAssessment)
 
 	wordBuilderHandler := word_builder.NewWordBuilderHandler(s.postgresDB)

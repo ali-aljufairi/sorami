@@ -137,7 +137,8 @@ public sealed class JellyfinLibrary(ILibraryManager library, ISubtitleEncoder su
                 tracks.English,
                 tracks.Audio,
                 version,
-                item.RunTimeTicks / TimeSpan.TicksPerMillisecond)));
+                item.RunTimeTicks / TimeSpan.TicksPerMillisecond,
+                (item is Episode { SeriesId: var seriesId } && seriesId != Guid.Empty ? seriesId : item.Id).ToString("N", CultureInfo.InvariantCulture))));
         }
 
         // Newest first, so a capped run spends its clips on what the learner is watching now.

@@ -423,6 +423,15 @@ export interface MediaLinks {
   max: number
 }
 
+export interface MediaShow {
+  link_id: number
+  id: string
+  title: string
+  episodes: number
+  selected: boolean
+  clips: number
+}
+
 export interface NewMediaLink {
   link: MediaLink
   token: string

@@ -3,14 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { registerHooks } from "node:module"
 import { beforeEach, describe, mock, test } from "node:test"
 import ts from "typescript"
-import {
-  convertToModelMessages,
-  createUIMessageStream,
-  createUIMessageStreamResponse,
-  generateObject,
-  streamText,
-  tool,
-} from "ai"
+import { APICallError, generateObject } from "ai"
 import { NextRequest } from "next/server.js"
 
 const root = new URL("../", import.meta.url)
@@ -34,18 +27,6 @@ let session
 const lookup = mock.fn()
 const profile = mock.fn(async () => ({ publicMetadata: { subscription_plan: "basic" } }))
 const cancel = mock.fn(async (id) => ({ id }))
-const toUIMessageStreamResponse = mock.fn(() => new Response("stream"))
-const stream = mock.fn((options) =>
-  options.tools
-    ? {
-        fullStream: (async function* () {
-          yield { type: "text-delta", text: "Grammar explanation" }
-          yield { type: "tool-call", toolName: "submitGrammarPractice", input: { exercise: null } }
-          yield { type: "finish", finishReason: "tool-calls" }
-        })(),
-      }
-    : { toUIMessageStreamResponse },
-)
 const analyze = mock.fn(async () => ({ text: "analysis" }))
 const network = mock.fn()
 const entitlement = mock.fn()
@@ -78,21 +59,10 @@ mock.module("@clerk/nextjs/server", {
   },
 })
 mock.module("@sentry/nextjs", { exports: { captureMessage: mock.fn() } })
-mock.module("ai", {
-  exports: {
-    convertToModelMessages,
-    createUIMessageStream,
-    createUIMessageStreamResponse,
-    generateObject,
-    streamText: stream,
-    generateText: analyze,
-    tool,
-  },
-})
+mock.module("ai", { exports: { APICallError, generateObject, generateText: analyze } })
 
 const quiz = await import("../app/api/quiz-gen/quiz/generate/route.ts")
-const chat = await import("../app/api/chat/route.ts")
-const { activityPages, coachPageNames, coachPage, coachDestination, isCoachLink } =
+const { activityPages, coachHistory, coachPageNames, coachPage, coachDestination, isCoachLink } =
   await import("../lib/coach.ts")
 const coach = await import("../app/api/coach/route.ts")
 const { getLesson } = await import("../lib/intro-lessons.ts")
@@ -107,8 +77,10 @@ const writing = await import("../app/api/writing/[...path]/route.ts")
 const portal = await import("../app/api/langportal/[...path]/route.ts")
 const transcription = await import("../app/api/media-clips/transcribe/route.ts")
 const clipSync = await import("../app/api/media-clips/sync/route.ts")
-const { availableModels, availablePrompts } = await import("../ai/config.ts")
-const { readPending } = await import("../components/chat/transcript.ts")
+const clipShows = await import("../app/api/media-clips/shows/route.ts")
+const youtubeClips = await import("../app/api/youtube-clips/route.ts")
+const clipCheck = await import("../app/api/media-clips/check/route.ts")
+const { readPending, readTurns, writeMessages } = await import("../components/chat/transcript.ts")
 const { startupScope } = await import("../lib/startup-scope.ts")
 const { loadLearnerStart } = await import("../lib/server/learner-start.ts")
 
@@ -118,6 +90,21 @@ const request = (body) =>
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer unverified", Cookie: "secret" },
     body: JSON.stringify(body),
+  })
+const openAIResponses = "https://api.openai.com/v1/responses"
+const lunaMessage = (text) => ({
+  type: "message",
+  role: "assistant",
+  id: "message-1",
+  content: [{ type: "output_text", text, annotations: [] }],
+})
+const lunaReply = (text) =>
+  Response.json({
+    id: "response-1",
+    created_at: 1,
+    model: "gpt-6-luna",
+    output: [lunaMessage(text)],
+    usage: { input_tokens: 12, output_tokens: 120 },
   })
 const userMessage = { id: "m1", role: "user", parts: [{ type: "text", text: "日本語" }] }
 
@@ -131,17 +118,7 @@ beforeEach(() => {
     GROQ_API_KEY: "test-only",
   })
   session = { userId: "user_a", getToken: async () => "verified" }
-  for (const fn of [
-    profile,
-    lookup,
-    cancel,
-    stream,
-    toUIMessageStreamResponse,
-    analyze,
-    network,
-    coachPreferences,
-  ])
-    fn.mock.resetCalls()
+  for (const fn of [profile, lookup, cancel, analyze, network, coachPreferences]) fn.mock.resetCalls()
   network.mock.mockImplementation(async () => Response.json([]))
   entitlement.mock.resetCalls()
   entitlement.mock.mockImplementation(async () => Response.json({ plan: "basic" }))
@@ -444,14 +421,14 @@ test("a slow or malformed dashboard section falls back without discarding ready 
 
 test("all provider calls, cancellation and proxies require Clerk before parsing input", async () => {
   session = { userId: null }
-  for (const route of [quiz, chat, coach, speech, image, audio, billing, agent, writing, portal]) {
+  for (const route of [quiz, coach, speech, image, audio, billing, agent, writing, portal]) {
     const req = request({ transcript: "hello", text: "hello", messages: [userMessage] })
     const response = await route.POST(req, context("study_sessions"))
     assert.equal(response.status, 401)
     assert.equal(req.bodyUsed, false)
   }
   assert.equal((await verify.GET(new Request("https://example.test/api/subscription/verify"))).status, 401)
-  for (const fn of [network, stream, analyze, profile, lookup, cancel]) {
+  for (const fn of [network, analyze, profile, lookup, cancel]) {
     assert.equal(fn.mock.callCount(), 0)
   }
 })
@@ -463,7 +440,7 @@ test("paid services reject free and unverifiable plans without sending learner d
     [{}, 503],
   ]) {
     entitlement.mock.mockImplementation(async () => Response.json(body))
-    for (const route of [quiz, chat, coach, speech, image, audio, agent, writing]) {
+    for (const route of [quiz, coach, speech, image, audio, agent, writing]) {
       const req = request({ text: "study", plan: "pro" })
       const response = await route.POST(req, context("practice"))
       assert.equal(response.status, code)
@@ -489,7 +466,7 @@ test("paid services reject free and unverifiable plans without sending learner d
   assert.equal((await speech.POST(request({ transcript: "空" }))).status, 200)
 })
 
-test("generated quizzes use the configured Groq model and validate questions before showing a score", async () => {
+test("generated quizzes use Luna and validate questions before showing a score", async () => {
   for (const input of [
     { level: 0, num_questions: 3 },
     { level: 1, num_questions: 999 },
@@ -498,17 +475,7 @@ test("generated quizzes use the configured Groq model and validate questions bef
     assert.equal((await quiz.POST(request(input))).status, 400)
   }
   assert.equal(network.mock.callCount(), 0)
-  const reply = (questions) =>
-    Response.json({
-      choices: [
-        {
-          index: 0,
-          message: { role: "assistant", content: JSON.stringify({ questions }) },
-          finish_reason: "stop",
-        },
-      ],
-      usage: { prompt_tokens: 12, completion_tokens: 120 },
-    })
+  const reply = (questions) => lunaReply(JSON.stringify({ questions }))
   const fixture = (_, i) => ({
     question: "例 " + (i + 1) + " 学校（ ）行きます。",
     grammar_point: "に",
@@ -522,9 +489,11 @@ test("generated quizzes use the configured Groq model and validate questions bef
     assert.equal(result.status, 200)
     assert.deepEqual((await result.json()).quiz.questions, questions)
     const [url, options] = network.mock.calls.at(-1).arguments
-    assert.equal(String(url), "https://api.groq.com/openai/v1/chat/completions")
-    assert.equal(JSON.parse(options.body).response_format.type, "json_schema")
-    assert.equal(JSON.parse(options.body).model, "openai/gpt-oss-20b")
+    assert.equal(String(url), openAIResponses)
+    const body = JSON.parse(options.body)
+    assert.equal(body.text.format.type, "json_schema")
+    assert.equal(body.model, "gpt-6-luna")
+    assert.equal(body.store, false)
   }
   const invalid = Array.from({ length: 3 }, fixture)
   invalid[0].choices[1].is_correct = true
@@ -536,7 +505,7 @@ test("generated quizzes use the configured Groq model and validate questions bef
 
 test("pending sessions and missing or foreign configured parties fail closed", async () => {
   session.sessionClaims = { sts: "pending" }
-  assert.equal((await chat.POST(request({ messages: [userMessage] }))).status, 401)
+  assert.equal((await coach.POST(request({ messages: [userMessage] }))).status, 401)
   process.env.CLERK_AUTHORIZED_PARTIES = "https://app.example.test"
   for (const azp of [undefined, "https://other.example.test"]) {
     session.sessionClaims = { azp }
@@ -644,373 +613,84 @@ test("media servers sync clips with a link token only, never a browser session",
   assert.equal((await sync({ Authorization: token, "Content-Type": "text/plain" })).status, 415)
   assert.equal((await sync({ Authorization: token }, "x".repeat(4 * 1024 * 1024 + 1))).status, 413)
   assert.equal(network.mock.callCount(), calls)
+
+  const shows = (authorization) =>
+    clipShows.POST(
+      new Request("https://app.example.test/api/media-clips/shows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: authorization },
+        body: '{"shows":[]}',
+      }),
+    )
+  assert.equal((await shows("Bearer verified")).status, 401)
+  assert.equal(network.mock.callCount(), calls)
+  assert.equal((await shows(token)).status, 200)
+  assert.equal(
+    String(network.mock.calls.at(-1).arguments[0]),
+    "https://go.example.test/api/internal/media-clips/shows",
+  )
 })
 
-test("invalid models, prompts, roles and remote files never reach a provider", async () => {
-  for (const data of [
-    { selectedModel: "llama-3.3-70b-versatile" },
-    { selectedModel: "llama-3.1-8b-instant" },
-    { selectedModel: "deepseek-r1-distill-llama-70b" },
-    { selectedModel: "openai/gpt-oss-120b" },
-    { selectedModel: "other" },
-    { selectedPrompt: "constructor" },
-    { selectedPrompt: "__proto__" },
-    { messages: [] },
-    { messages: [{ ...userMessage, role: "system" }, userMessage] },
-    { messages: [{ role: "user", parts: [{ type: "file", url: "https://other.example.test" }] }] },
-    { messages: [{ role: "user", parts: [{ type: "text", text: "   " }] }] },
-  ]) {
-    assert.equal((await chat.POST(request({ messages: [userMessage], ...data }))).status, 400)
-  }
+test("malformed speech and image requests never reach a provider", async () => {
   assert.equal((await speech.POST(request({ transcript: ["hello"] }))).status, 400)
   assert.equal((await image.POST(request({ text: " ".repeat(10) }))).status, 400)
-  for (const fn of [network, stream, analyze]) assert.equal(fn.mock.callCount(), 0)
+  for (const fn of [network, analyze]) assert.equal(fn.mock.callCount(), 0)
 })
 
-test("desktop and mobile tutor turns accept every configured selection and AI SDK history", async () => {
-  const presets = {
-    balanced: ["openai/gpt-oss-120b", "medium"],
-    fast: ["openai/gpt-oss-20b", "low"],
-    reasoning: ["openai/gpt-oss-120b", "high"],
-  }
-  assert.deepEqual(
-    availableModels.map((model) => model.id),
-    Object.keys(presets),
-  )
-  assert.equal(new Set(availablePrompts.map((prompt) => prompt.id)).size, 7)
-  const messages = [
-    userMessage,
-    {
-      id: "m2",
-      role: "assistant",
-      parts: [
-        { type: "step-start" },
-        { type: "reasoning", text: "reasoning" },
-        { type: "text", text: "response", providerMetadata: { groq: { unexpected: true } } },
-      ],
-    },
-    { ...userMessage, id: "m3" },
-  ]
-  for (const { id: selectedPrompt } of availablePrompts) {
-    for (const { id: selectedModel } of availableModels) {
-      const response = await chat.POST(
-        request({
-          selectedModel,
-          selectedPrompt,
-          messages,
-          providerOptions: { groq: { reasoningEffort: "none" } },
-        }),
-      )
-      const [options] = stream.mock.calls.at(-1).arguments
-      const text = await response.text()
-      if (options.tools) {
-        assert.ok(["Grammar-Explainer", "grammar-focus"].includes(selectedPrompt))
-        assert.match(text, /Grammar explanation/)
-        assert.doesNotMatch(text, /Self-check|submitGrammarPractice/)
-      } else {
-        assert.equal(text, "stream")
-        assert.equal(toUIMessageStreamResponse.mock.calls.at(-1).arguments[0].sendReasoning, false)
-      }
-      const [model, reasoningEffort] = presets[selectedModel]
-      assert.equal(options.model.modelId, model)
-      assert.deepEqual(options.providerOptions, { groq: { reasoningEffort } })
-      assert.equal(options.messages.length, 3)
-      assert.doesNotMatch(JSON.stringify(options.messages), /unexpected|reasoning/)
-    }
-  }
-  const [url, opts] = network.mock.calls[0].arguments
-  assert.equal(String(url), "https://go.example.test/api/langportal/grammar/recent?limit=10")
-  assert.equal(opts.redirect, "error")
-  assert.equal(opts.headers.Authorization, "Bearer verified")
-})
-
-test("the tutor reads bounded learning data only when requested and drops private fields", async () => {
-  const payload = { messages: [userMessage], selectedPrompt: "japanese-only" }
-  await chat.POST(request(payload))
-  assert.equal(network.mock.callCount(), 0)
-  network.mock.mockImplementationOnce(async () =>
-    Response.json({
-      activity: [{ subject: "clips", sessions: 1, correct: 2, answers: 4, notes: "private-text" }],
-      terms: [{ subject: "word", term: "約束", misses: 3, attempts: 6 }],
-      secret: "private-text",
-    }),
-  )
-  await chat.POST(request({ ...payload, learningSummary: true }))
-  const [url, opts] = network.mock.calls.at(-1).arguments
-  assert.equal(String(url), "https://go.example.test/api/langportal/dashboard/learning")
-  assert.equal(opts.headers.Authorization, "Bearer verified")
-  const system = stream.mock.calls.at(-1).arguments[0].system
-  assert.match(system, /約束/)
-  assert.doesNotMatch(system, /private-text/)
-  network.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }))
-  await chat.POST(request({ ...payload, learningSummary: true }))
-  assert.doesNotMatch(stream.mock.calls.at(-1).arguments[0].system, /約束/)
-  assert.equal((await chat.POST(request({ ...payload, learningSummary: { user_id: 55 } }))).status, 400)
-})
-
-test("the Groq adapter receives only server options and streams only the answer", async () => {
-  stream.mock.mockImplementationOnce(streamText)
-  network.mock.mockImplementation(async () => {
-    const chunks = [
-      { choices: [{ index: 0, delta: { reasoning: "private reasoning" } }] },
-      { choices: [{ index: 0, delta: { content: "こんにちは" }, finish_reason: "stop" }] },
-    ]
-    return new Response(
-      chunks.map((chunk) => "data: " + JSON.stringify(chunk) + "\n\n").join("") + "data: [DONE]\n\n",
-      {
-        headers: { "content-type": "text/event-stream" },
-      },
-    )
-  })
-  const response = await chat.POST(request({ messages: [userMessage], selectedPrompt: "japanese-only" }))
-  const text = await response.text()
-  assert.match(text, /こんにちは/)
-  assert.doesNotMatch(text, /private reasoning|reasoning-delta/)
-  assert.equal(network.mock.callCount(), 1)
-  const [url, options] = network.mock.calls[0].arguments
-  assert.equal(String(url), "https://api.groq.com/openai/v1/chat/completions")
-  const payload = JSON.parse(options.body)
-  assert.equal(payload.model, "openai/gpt-oss-120b")
-  assert.equal(payload.reasoning_effort, "medium")
-})
-
-const candidateExercise = {
-  cue: "妹は料理（　）上手です。",
-  answer: "が",
-  completed: "妹は料理が上手です。",
-  translation: "My younger sister is good at cooking.",
-  explanation: "が marks the skill domain here. は could contrast cooking with a different skill.",
-}
-const tutorText = "は introduces a topic."
-const fallbackCue = "私は日本語（　）上手です。"
-
-function tutorPacket(delta, finish_reason) {
-  return "data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + "\n\n"
-}
-
-function exercisePackets(json, interrupted) {
-  return [
-    tutorPacket({
-      tool_calls: [
-        {
-          index: 0,
-          id: "practice-1",
-          type: "function",
-          function: { name: "submitGrammarPractice", arguments: json },
-        },
-      ],
-    }),
-    ...(interrupted ? [] : [tutorPacket({}, "tool_calls"), "data: [DONE]\n\n"]),
-  ].join("")
-}
-
-function tutorDeltas(sse) {
-  return sse
-    .split("\n")
-    .flatMap((line) => (line.startsWith("data: {") ? [JSON.parse(line.slice(6))] : []))
-    .filter((part) => part.type === "text-delta")
-    .map((part) => part.delta)
-    .join("")
-}
-
-function mockGrammarReview(exercise, valid) {
-  network.mock.mockImplementationOnce(async (url, options) => {
-    assert.equal(String(url), "https://api.groq.com/openai/v1/chat/completions")
-    const review = JSON.parse(options.body)
-    assert.equal(review.stream, undefined)
-    const input = JSON.parse(review.messages.at(-1).content)
-    assert.deepEqual(input.exercise, exercise)
-    assert.match(input.conversation.at(-1).text, /料理/)
-    return Response.json({
-      choices: [
-        {
-          index: 0,
-          message: { role: "assistant", content: JSON.stringify({ valid }) },
-          finish_reason: "stop",
-        },
-      ],
-    })
-  }, 2)
-}
-
-function grammarRequest(
-  prompt = "Grammar-Explainer",
-  text = "Help me practice は and が using 妹 and 料理.",
-  history = [],
-) {
-  return request({
-    selectedPrompt: prompt,
-    messages: [...history, { role: "user", parts: [{ type: "text", text }] }],
-  })
-}
-
-function mockGrammarReply(packets, explanation = tutorText) {
-  stream.mock.mockImplementationOnce(streamText)
-  network.mock.mockImplementationOnce(
-    async () =>
-      new Response(tutorPacket({ content: explanation }) + packets, {
-        headers: { "content-type": "text/event-stream" },
-      }),
-    1,
-  )
-}
-
-for (const [name, packets] of [
-  ["no tool call", tutorPacket({}, "stop") + "data: [DONE]\n\n"],
-  ["an explicit null exercise", exercisePackets('{"exercise":null}', false)],
-]) {
-  test("Grammar appends nothing for " + name, async () => {
-    mockGrammarReply(packets)
-    assert.equal(tutorDeltas(await (await chat.POST(grammarRequest())).text()), tutorText)
-    assert.equal(network.mock.callCount(), 2)
-  })
-}
-
-for (const [message, reviewed, interrupted] of [
-  ["私は「ばかり」が苦手です。練習したいです。", false, false],
-  ["Can we practice ても?", false, true],
-  ["はとがの違いを練習したいです。", true, false],
-  ["Can we practice the wa and ga particles?", true, false],
-  ["Can we practice wa vs. ga?", true, false],
-]) {
-  test("Grammar selects a fallback for the latest topic: " + message, async () => {
-    const explanation = "Here is the grammar explanation."
-    mockGrammarReply(
-      exercisePackets(interrupted ? '{"exercise":' : '{"exercise":{}}', interrupted),
-      explanation,
-    )
-    const history = [
-      { role: "user", parts: [{ type: "text", text: "Can we practice は and が?" }] },
-      { role: "assistant", parts: [{ type: "text", text: tutorText }] },
-    ]
-    const text = tutorDeltas(
-      await (await chat.POST(grammarRequest("Grammar-Explainer", message, history))).text(),
-    )
-    if (reviewed) {
-      assert.match(text, /Reviewed particle practice/)
-      assert.ok(text.includes(fallbackCue))
-      assert.doesNotMatch(text, /couldn't check/)
-    } else {
-      assert.equal(
-        text,
-        explanation +
-          "\n\nI couldn't check a practice sentence for this one. Ask me for another practice exercise.",
-      )
-    }
-    assert.equal(network.mock.callCount(), 2)
-  })
-}
-
-test("Grammar streams the explanation while holding the tool input and emits one validated self-check", async () => {
-  stream.mock.mockImplementationOnce(streamText)
-  const encoder = new TextEncoder()
-  let provider
-  network.mock.mockImplementationOnce(async (_url, options) => {
-    const body = JSON.parse(options.body)
-    assert.equal(body.tools[0].function.name, "submitGrammarPractice")
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          provider = controller
-          controller.enqueue(encoder.encode(tutorPacket({ content: tutorText })))
-        },
-      }),
-      { headers: { "content-type": "text/event-stream" } },
-    )
-  }, 1)
-  mockGrammarReview(candidateExercise, true)
-  const response = await chat.POST(grammarRequest())
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let prefix = ""
-  try {
-    while (!prefix.includes(tutorText)) {
-      const { value, done } = await reader.read()
-      assert.equal(done, false)
-      prefix += value
-    }
-    assert.doesNotMatch(prefix, /Self-check|妹は料理/)
-    provider.enqueue(encoder.encode(exercisePackets(JSON.stringify({ exercise: candidateExercise }), false)))
-    provider.close()
-    let tail = ""
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) tail += chunk.value
-    const result = tutorDeltas(prefix + tail)
-    assert.ok(result.includes(candidateExercise.cue))
-    assert.ok(result.includes(candidateExercise.completed))
-    assert.ok(result.includes(candidateExercise.translation))
-    assert.equal(result.match(/Self-check/g).length, 1)
-    assert.doesNotMatch(prefix + tail, /submitGrammarPractice|Reviewed particle practice|tool-input/)
-    assert.equal(network.mock.callCount(), 3)
-  } finally {
-    await reader.cancel()
-  }
-})
-
-for (const [name, exercise, outcome] of [
-  [
-    "substituted cue despite an internally consistent completion",
-    {
-      ...candidateExercise,
-      cue: "妹は日本語（　）上手です。",
-      completed: "妹は日本語が上手です。",
-      translation: "My younger sister is good at Japanese.",
-    },
-    "reject",
-  ],
-  [
-    "particle already supplied next to the blank",
-    {
-      ...candidateExercise,
-      cue: "妹は料理（　）が上手です。",
-      completed: "妹は料理がが上手です。",
-    },
-  ],
-  ["inconsistent completion", { ...candidateExercise, completed: "兄は料理が上手です。" }],
-  ["more than one blank", { ...candidateExercise, cue: "妹は料理（　）上手（　）。" }],
-  ["mismatched translation", { ...candidateExercise, translation: "My sister cooks every day." }, "reject"],
-  ["malformed output", '{"exercise":broken}'],
-  ["interrupted provider stream", candidateExercise, "interrupt"],
-]) {
-  test("Grammar uses the reviewed fallback for " + name, async () => {
-    const json = typeof exercise === "string" ? exercise : JSON.stringify({ exercise })
-    mockGrammarReply(exercisePackets(json, outcome === "interrupt"))
-    if (outcome === "reject") mockGrammarReview(exercise, false)
-    const sse = await (await chat.POST(grammarRequest("grammar-focus"))).text()
-    const text = tutorDeltas(sse)
-    assert.match(text, /Reviewed particle practice/)
-    assert.ok(text.includes(fallbackCue))
-    assert.ok(text.includes("私は日本語が上手です。"))
-    assert.ok(text.includes("I'm good at Japanese."))
-    assert.match(text, /は can mark a contrast/)
-    assert.doesNotMatch(sse, /妹は|兄は|every day|tool-input|broken/)
-    assert.equal(network.mock.callCount(), outcome === "reject" ? 3 : 2)
-  })
-}
-
-test("pending chats recover previous tutor choices only for the original session", (t) => {
+test("saved chats keep their messages in pairs and recover only for the original session", (t) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, "sessionStorage", previous)
     else delete globalThis.sessionStorage
   })
-  const draft = {
-    session_id: "my-chat",
-    prompt_used: "japanese-only",
-    messages: [{ role: "user", id: "m1", content: "こんにちは" }],
-  }
+  const messages = [
+    { role: "assistant", id: "m0", content: "ようこそ" },
+    { role: "user", id: "m1", content: "こんにちは" },
+    { role: "assistant", id: "m2", content: "はい。" },
+    { role: "assistant", id: "m3", content: "元気ですか？" },
+    { role: "user", id: "m4", content: "元気です" },
+  ]
+  const draft = { session_id: "my-chat", model_used: "balanced", prompt_used: "japanese-only", messages }
   const storage = { getItem: (key) => (key === "my-key" ? JSON.stringify(draft) : null) }
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage })
-  for (const [old, current] of [
-    ["llama-3.3-70b-versatile", "balanced"],
-    ["llama-3.1-8b-instant", "fast"],
-    ["deepseek-r1-distill-llama-70b", "reasoning"],
-    ["fast", "fast"],
-  ]) {
-    draft.model_used = old
-    assert.deepEqual(readPending("my-key", "my-chat"), { ...draft, model_used: current })
-    assert.equal(readPending("my-key", "other-chat"), undefined)
-  }
-  draft.model_used = "unknown"
-  assert.equal(readPending("my-key", "my-chat"), undefined)
+  assert.deepEqual(readPending("my-key", "my-chat"), messages)
+  assert.equal(readPending("my-key", "other-chat"), undefined)
+
+  const turns = readTurns(messages)
+  assert.deepEqual(
+    turns.map(({ question, answer, error }) => [question, answer, !!error]),
+    [
+      ["", "ようこそ", false],
+      ["こんにちは", "はい。\n\n元気ですか？", false],
+      ["元気です", "", true],
+    ],
+  )
+  assert.deepEqual(coachHistory(turns, true), [
+    { role: "user", content: "こんにちは" },
+    { role: "assistant", content: "はい。\n\n元気ですか？" },
+  ])
+  assert.deepEqual(
+    writeMessages(turns).map(({ role, content }) => [role, content]),
+    [
+      ["assistant", "ようこそ"],
+      ["user", "こんにちは"],
+      ["assistant", "はい。\n\n元気ですか？"],
+      ["user", "元気です"],
+    ],
+  )
+})
+
+test("Mochi history keeps the newest turns within the request size", () => {
+  const turn = (question, answer) => ({ question, answer, links: [], context: { page: "tutor" } })
+  const many = Array.from({ length: 30 }, (_, i) => turn("q" + i, "a" + i))
+  assert.equal(coachHistory(many, true).length, 40)
+  assert.equal(coachHistory(many, true)[0].content, "q10")
+  assert.equal(coachHistory(many).length, 10)
+  const long = coachHistory([turn("old", "日".repeat(12_000)), turn("new", "本".repeat(13_000))], true)
+  assert.deepEqual(
+    long.map(({ content }) => content.length),
+    [3, 12_000],
+  )
 })
 
 test("speech keeps transcripts out of system instructions, telemetry and errors", async () => {
@@ -1018,8 +698,8 @@ test("speech keeps transcripts out of system instructions, telemetry and errors"
   const response = await speech.POST(request({ transcript }))
   assert.deepEqual(await response.json(), { analysis: "analysis", success: true })
   const [options] = analyze.mock.calls[0].arguments
-  assert.equal(options.model.modelId, "openai/gpt-oss-120b")
-  assert.deepEqual(options.providerOptions, { groq: { reasoningEffort: "medium" } })
+  assert.equal(options.model.modelId, "gpt-6-luna")
+  assert.deepEqual(options.providerOptions, { openai: { reasoningEffort: "low", store: false } })
   assert.equal(options.messages[0].content, transcript)
   assert.equal(options.experimental_telemetry?.isEnabled, undefined)
   assert.ok(!options.system.includes(transcript))
@@ -1325,9 +1005,9 @@ describe("speech practice images", () => {
 })
 
 test("body limits cover absent or understated content lengths before provider calls", async () => {
-  const req = request({ messages: [userMessage], extra: "x".repeat(512 * 1024) })
+  const req = request({ messages: [userMessage], extra: "x".repeat(96 * 1024) })
   req.headers.set("content-length", "1")
-  assert.equal((await chat.POST(req)).status, 413)
+  assert.equal((await coach.POST(req)).status, 413)
   assert.equal((await image.POST(request({ text: "x".repeat(128 * 1024) }))).status, 413)
   const goal = request({ learning_goal: "あ".repeat(64 * 1024) })
   assert.equal((await agent.POST(goal, context("plan", "generate"))).status, 413)
@@ -1336,7 +1016,7 @@ test("body limits cover absent or understated content lengths before provider ca
   const rejected = await audio.POST(tooLarge)
   assert.equal(rejected.status, 413)
   assert.equal((await rejected.json()).code, "FILE_TOO_LARGE")
-  for (const fn of [network, stream]) assert.equal(fn.mock.callCount(), 0)
+  assert.equal(network.mock.callCount(), 0)
 })
 
 test("authenticated browser multipart recordings go to the fixed Groq endpoint only", async () => {
@@ -1503,6 +1183,10 @@ describe("Ask Mochi", () => {
       { ...body, messages: [user("空".repeat(1501))] },
       { ...body, messages: [user("  ")] },
       { ...body, messages: [user("a"), assistant("日".repeat(4097)), user("b")] },
+      {
+        messages: [user("a"), assistant("日".repeat(12_001)), user("b")],
+        context: { page: "tutor", conversation: true },
+      },
       { ...body, messages: Array.from({ length: 13 }, (_, i) => (i % 2 ? assistant("a") : user("q"))) },
       { ...body, messages: [user("Bearer " + "x".repeat(30))] },
     ])
@@ -1634,6 +1318,8 @@ describe("Ask Mochi", () => {
     assert.equal(options.cache, "no-store")
     assert.doesNotMatch(options.body, /coach_\d+|verified|openai-test-only/)
     const payload = JSON.parse(options.body)
+    assert.equal(payload.model, "gpt-6-luna")
+    assert.deepEqual(payload.reasoning, { effort: "low" })
     assert.equal(payload.store, false)
     assert.equal(payload.stream, true)
     assert.equal(payload.parallel_tool_calls, false)
@@ -1646,9 +1332,31 @@ describe("Ask Mochi", () => {
     })
   })
 
+  test("the full page sends a longer conversation and asks for longer replies", async () => {
+    const context = { page: "tutor", conversation: true }
+    const messages = Array.from({ length: 21 }, (_, i) =>
+      i % 2 ? assistant("答".repeat(900)) : user("問" + i),
+    )
+    messages[19] = assistant("a".repeat(5000))
+    assert.equal((await post({ messages, context: { page: "tutor" } })).status, 400)
+    network.mock.mockImplementationOnce(async () => sse(delta("長".repeat(5000)), completed()))
+    const lines = await events(await post({ messages, context }))
+    assert.equal(lines[0].text.length, 5000)
+    const long = JSON.parse(network.mock.calls[0].arguments[1].body)
+    assert.equal(long.input.length, 21)
+    assert.equal(JSON.parse(long.input.at(-1).content).page, "Chat with Mochi")
+    assert.match(long.instructions, /full conversation page/)
+    await events(await post())
+    const short = JSON.parse(network.mock.calls[1].arguments[1].body)
+    assert.match(short.instructions, /under 130 words/)
+    assert.doesNotMatch(short.instructions, /full conversation page/)
+    assert.ok(short.max_output_tokens < long.max_output_tokens)
+  })
+
   test("looks up a word as the verified learner and returns safe study links", async () => {
     const item = { kanji: "山", kana: "やま", english: "mountain", jlpt: 5 }
-    network.mock.mockImplementationOnce(async () => sse(completed(lookupWord)))
+    const thought = { type: "reasoning", id: "thought-1", summary: [], encrypted_content: "sealed" }
+    network.mock.mockImplementationOnce(async () => sse(completed(thought, lookupWord)))
     network.mock.mockImplementationOnce(
       async () => Response.json({ items: [{ ...item, user_id: "private-value" }] }),
       1,
@@ -1679,7 +1387,7 @@ describe("Ask Mochi", () => {
       assert.doesNotMatch(calls[index][1].body, /private-value|verified/)
     }
     const { input } = JSON.parse(calls[2][1].body)
-    assert.deepEqual(input.at(-2), lookupWord)
+    assert.deepEqual(input.slice(-3, -1), [thought, lookupWord])
     assert.equal(input.at(-1).type, "function_call_output")
     assert.equal(input.at(-1).call_id, "one")
     assert.deepEqual(JSON.parse(input.at(-1).output), { words: [item] })
@@ -1777,14 +1485,14 @@ describe("Ask Mochi", () => {
 
   test("limits starts by learner including failed attempts and resets the rolling window", async () => {
     network.mock.mockImplementation(async () => new Response(null, { status: 429 }))
-    for (let i = 0; i < 6; i++) assert.equal((await events(await post())).at(-1).type, "error")
+    for (let i = 0; i < 15; i++) assert.equal((await events(await post())).at(-1).type, "error")
     assert.equal((await post()).status, 429)
-    assert.equal(network.mock.callCount(), 6)
+    assert.equal(network.mock.callCount(), 15)
     clock += 60_000
     const response = await post()
     assert.equal(response.status, 200)
     await response.text()
-    assert.equal(network.mock.callCount(), 7)
+    assert.equal(network.mock.callCount(), 16)
   })
 })
 
@@ -1833,11 +1541,22 @@ test("clip transcription separates link verification from a timed, audio-only Gr
   assert.equal(response.status, 200)
   assert.match(response.headers.get("Cache-Control"), /no-store/)
   assert.deepEqual(await response.json(), {
-    segments: [{ start_ms: 100, end_ms: 1850, text: "今日はいい天気です" }],
+    segments: [
+      {
+        start_ms: 100,
+        end_ms: 1850,
+        text: "今日はいい天気です",
+        alternative: "今日はいい天気です overrun silence negative",
+      },
+    ],
   })
   assert.deepEqual(
+    network.mock.calls.slice(2).map(({ arguments: [, options] }) => options.body.get("model")),
+    ["whisper-large-v3", "whisper-large-v3-turbo"],
+  )
+  assert.deepEqual(
     network.mock.calls.map(({ arguments: [, options] }) => options.method),
-    ["GET", "POST", "POST"],
+    ["GET", "POST", "POST", "POST"],
   )
   for (const c of network.mock.calls) assert.equal(c.arguments[1].redirect, "error")
   for (const [headers, size, status] of [
@@ -1850,14 +1569,14 @@ test("clip transcription separates link verification from a timed, audio-only Gr
   ]) {
     assert.equal((await transcription.POST(req("POST", headers, size))).status, status)
   }
-  assert.equal(network.mock.callCount(), 3)
+  assert.equal(network.mock.callCount(), 4)
   for (const status of [401, 403, 429, 200, 500]) {
     network.mock.mockImplementationOnce(async () => new Response("private failure", { status }))
     const denied = await transcription.POST(req("POST"))
     assert.equal(denied.status, status === 500 || status === 200 ? 503 : status)
     assert.doesNotMatch(await denied.text(), /private failure/)
   }
-  assert.equal(network.mock.callCount(), 8)
+  assert.equal(network.mock.callCount(), 9)
   network.mock.mockImplementation(async (url) =>
     String(url).startsWith("https://go.example.test/")
       ? new Response(null, { status: 204 })
@@ -1866,4 +1585,135 @@ test("clip transcription separates link verification from a timed, audio-only Gr
   const failed = await transcription.POST(req("POST"))
   assert.equal(failed.status, 502)
   assert.doesNotMatch(await failed.text(), /private provider detail/)
+})
+
+test("only lines the check step can stand behind are returned to the media server", async () => {
+  const token = "Bearer smc_" + "C".repeat(43)
+  const line = (japanese, english = null) => ({ japanese, alternative: "二つ目", english })
+  const check = (body, headers = {}) =>
+    clipCheck.POST(
+      new Request("https://app.example.test/api/media-clips/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: token, Cookie: "private", ...headers },
+        body: JSON.stringify(body),
+      }),
+    )
+  const reply = (content) => async (url, options) => {
+    if (String(url).startsWith("https://go.example.test/")) {
+      assert.deepEqual(options.headers, { Authorization: token })
+      return new Response(null, { status: 204 })
+    }
+    assert.equal(String(url), openAIResponses)
+    assert.equal(options.headers.authorization ?? options.headers.Authorization, "Bearer openai-test-only")
+    return lunaReply(content)
+  }
+  session = null
+  const lines = [
+    line("サイヤ人の紙は変わらない", "A Saiyan's hair doesn't change"),
+    line("うわああああ"),
+    line("明日は晴れです"),
+    line("今日は休みです"),
+    line("ここで待っています"),
+  ]
+  network.mock.mockImplementation(
+    reply(
+      JSON.stringify({
+        lines: [
+          { n: 0, japanese: "サイヤ人の髪は変わらない", ok: true },
+          { n: 1, japanese: "うわああああ", ok: false },
+          { n: 2, japanese: "It will be sunny", ok: true },
+          { n: 3, japanese: "今日は休みですから一緒に海へ行って泳いで帰りに晩ご飯を食べましょう", ok: true },
+          { n: 9, japanese: "知らない行", ok: true },
+        ],
+      }),
+    ),
+  )
+  const response = await check({ lines })
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get("Cache-Control"), /no-store/)
+  assert.deepEqual(await response.json(), { lines: ["サイヤ人の髪は変わらない", null, null, null, null] })
+  assert.equal(network.mock.callCount(), 2)
+
+  assert.equal((await check({ lines }, { Origin: "https://app.example.test" })).status, 403)
+  assert.equal((await check({ lines }, { Authorization: "Bearer user" })).status, 401)
+  assert.equal((await check({ lines: [] })).status, 400)
+  assert.equal((await check({ lines: Array(21).fill(lines[0]) })).status, 400)
+  assert.equal(network.mock.callCount(), 2)
+
+  network.mock.mockImplementationOnce(async () => new Response("private failure", { status: 403 }))
+  const denied = await check({ lines })
+  assert.equal(denied.status, 403)
+  assert.doesNotMatch(await denied.text(), /private failure/)
+  assert.equal(network.mock.callCount(), 3)
+
+  network.mock.mockImplementation(reply('{"lines":"broken"}'))
+  assert.equal((await check({ lines })).status, 503)
+  network.mock.mockImplementation(reply("not json"))
+  assert.equal((await check({ lines })).status, 503)
+})
+
+test("YouTube clip making saves only confident new lines for the signed-in learner", async () => {
+  process.env.GEMINI_API_KEY = "gemini-test-only"
+  const line = (start, end, japanese, sure = true) => ({ start, end, japanese, english: "A line", sure })
+  const sent = []
+  let provider = () =>
+    Response.json({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  lines: [
+                    line(61, 63, "学校へ行きます"),
+                    line(70, 72, "もう保存した行です"),
+                    line(80, 82, "たぶんこうです", false),
+                    line(90, 92, "Hello です"),
+                    line(1, 3, "範囲の前の行です"),
+                    line(100, 160, "長すぎる行ですよ"),
+                    line(110, 112, "学校へ行きます"),
+                    line(120, 123, "明日は雨が降るらしい"),
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    })
+  network.mock.mockImplementation(async (url, options) => {
+    if (String(url).startsWith("https://generativelanguage.googleapis.com/")) {
+      assert.equal(options.headers["x-goog-api-key"], "gemini-test-only")
+      const part = JSON.parse(options.body).contents[0].parts[0]
+      assert.equal(part.fileData.fileUri, "https://www.youtube.com/watch?v=abcdefghijk")
+      assert.deepEqual(part.videoMetadata, { startOffset: "60s", endOffset: "360s" })
+      return provider()
+    }
+    assert.equal(String(url), "https://go.example.test/api/langportal/clips/moments")
+    assert.equal(options.headers.Authorization, "Bearer verified")
+    if (!options.method)
+      return Response.json({ moments: [{ video_id: "abcdefghijk", start_ms: 69000, end_ms: 73000 }] })
+    sent.push(JSON.parse(options.body))
+    return Response.json({ moment: {} }, { status: 201 })
+  })
+  const make = (body) => youtubeClips.POST(request(body))
+  const body = { video: "abcdefghijk", start_ms: 60000, series: "Stories" }
+  assert.equal((await make({ ...body, video: "https://evil.example.test" })).status, 400)
+  entitlement.mock.mockImplementationOnce(async () => Response.json({ plan: "free" }))
+  assert.equal((await make(body)).status, 403)
+  assert.equal(network.mock.callCount(), 0)
+  assert.deepEqual(await (await make(body)).json(), { made: 2, next_start_ms: 360000 })
+  assert.deepEqual(
+    sent.map(({ start_ms, japanese }) => [start_ms, japanese]),
+    [
+      [61000, "学校へ行きます"],
+      [120000, "明日は雨が降るらしい"],
+    ],
+  )
+  provider = () => new Response("private provider detail", { status: 402 })
+  const failed = await make(body)
+  assert.equal(failed.status, 503)
+  assert.doesNotMatch(await failed.text(), /private provider detail/)
+  delete process.env.GEMINI_API_KEY
+  assert.equal((await make(body)).status, 503)
 })

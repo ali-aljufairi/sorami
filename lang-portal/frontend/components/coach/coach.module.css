@@ -13,10 +13,8 @@
   height: min(708px, calc(100% - 2 * var(--gap) - var(--keyboard)));
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 12%, transparent);
   grid-template-rows: auto minmax(0, 1fr) auto;
   border: 1px solid var(--primary);
-  border-top-width: 3px;
   background: var(--background);
   overflow-wrap: anywhere;
 }
@@ -25,6 +23,7 @@
   display: grid;
 }
 .panel button,
+.error button,
 .link,
 .heading,
 .status,
@@ -37,6 +36,7 @@
 }
 
 .panel button,
+.error button,
 .link {
   min-height: 44px;
   font-weight: 570;
@@ -176,8 +176,6 @@
   color: var(--primary);
 }
 .question {
-  padding-inline-start: 14px;
-  border-left: 2px solid var(--input);
   margin-bottom: 18px;
 }
 

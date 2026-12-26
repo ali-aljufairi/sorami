@@ -104,9 +104,7 @@ export function GrammarBrowser() {
             <strong className="text-2xl font-semibold tracking-tight text-primary">
               {learned.toLocaleString()}
             </strong>
-            <span>
-              of {data.length.toLocaleString()} learned · {Math.round((learned / data.length) * 100)}%
-            </span>
+            <span>of {data.length.toLocaleString()} learned</span>
           </div>
         )}
       </LibraryHeader>
@@ -147,7 +145,7 @@ export function GrammarBrowser() {
               className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:text-primary"
               href="/settings/learning"
             >
-              Available levels · {available.join(", ")}
+              Available levels: {available.join(", ")}
             </Link>
           )}
           {hasFilters && (
@@ -168,9 +166,7 @@ export function GrammarBrowser() {
         <LibraryLoading label="Loading grammar…" />
       ) : !slice.length ? (
         <LibraryState title={hasFilters ? "No matching grammar points" : "No grammar points available"}>
-          {hasFilters && data.length > 0 ? (
-            <p>Try another pattern or clear the filters to see all available grammar points.</p>
-          ) : (
+          {!(hasFilters && data.length > 0) && (
             <>
               <p>Grammar covers your JLPT level and the levels leading up to it.</p>
               <Link className={styles.action} href="/settings/learning">

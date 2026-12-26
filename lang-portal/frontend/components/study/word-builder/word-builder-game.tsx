@@ -2,6 +2,16 @@ import { HideEnglish, Translation } from "@/components/study/translation"
 import { useLessonTopic } from "@/components/coach/lesson-context"
 import { useStudySound } from "@/components/study/sound-toggle"
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { LearnerMochi, EarnedPoints } from "@/components/coach/mochi-rewards"
 import { RefreshCw, Settings, X } from "lucide-react"
 import { useWordBuilderStore } from "@/stores/word-builder-store"
@@ -34,6 +44,7 @@ export function WordBuilderGame({ session, onComplete }: Props) {
   const [feedback, setFeedback] = useState("")
   const [remaining, setRemaining] = useState(session.time_limit)
   const [deadline] = useState(() => Date.now() + session.time_limit * 1000)
+  const [leaving, setLeaving] = useState(false)
   const ended = useRef(false)
   const dragged = useRef<{ tile: Kanji; from?: number } | null>(null)
 
@@ -79,7 +90,7 @@ export function WordBuilderGame({ session, onComplete }: Props) {
     play(match ? "correct" : "wrong")
     if (match) {
       setFound((previous) => [match, ...previous])
-      setFeedback([match.kanji, match.kana, !hideEnglish && match.english].filter(Boolean).join(" · "))
+      setFeedback([match.kanji, match.kana, !hideEnglish && match.english].filter(Boolean).join(" "))
       if (preferences.auto_clear_on_success) setSlots(empty())
     } else {
       setFeedback(text + " isn’t in this set. Try another combination.")
@@ -123,7 +134,7 @@ export function WordBuilderGame({ session, onComplete }: Props) {
             </h2>
             <p className="mt-2">
               {attempts} {attempts === 1 ? "attempt" : "attempts"}
-              {score && attempts > 0 ? " · " + Math.round(score.accuracy) + "% accuracy" : ""}
+              {score && attempts > 0 ? " with " + Math.round(score.accuracy) + "% accuracy" : ""}
             </p>
             {score && <EarnedPoints points={2 * found.length} />}
           </div>
@@ -152,6 +163,20 @@ export function WordBuilderGame({ session, onComplete }: Props) {
 
   return (
     <section>
+      <AlertDialog open={leaving} onOpenChange={setLeaving}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard this game?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The words you found won’t be saved. The timer keeps running.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep playing</AlertDialogCancel>
+            <AlertDialogAction onClick={onComplete}>Discard game</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-3 text-sm sm:gap-x-6 sm:text-base">
         <strong className="text-2xl tabular-nums text-primary" role="timer">
           {clock(remaining)}
@@ -166,9 +191,7 @@ export function WordBuilderGame({ session, onComplete }: Props) {
           </button>
           <button
             className={action + " min-w-11 justify-center sm:min-w-0"}
-            onClick={() => {
-              if (window.confirm("Discard this game and return to settings?")) onComplete()
-            }}
+            onClick={() => setLeaving(true)}
             aria-label="Game settings"
           >
             <Settings className="size-5" />
@@ -176,7 +199,7 @@ export function WordBuilderGame({ session, onComplete }: Props) {
         </div>
       </div>
       <div className="bg-[var(--blue)] p-4 text-[var(--paper)] sm:px-8 sm:py-6">
-        <h2 className="mb-4 text-lg font-semibold">Tap or drag two to four kanji to form a word.</h2>
+        <h2 className="mb-4 text-lg font-semibold">Form a word from two to four kanji</h2>
         <div className="grid grid-cols-4 gap-2 sm:gap-4">
           {slots.map((tile, i) => (
             <button

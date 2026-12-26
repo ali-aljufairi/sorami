@@ -1,6 +1,6 @@
 import { readJson } from "@/lib/server/request-body"
-import { tutorModel } from "@/ai/providers"
-import { systemPrompts } from "@/ai/prompts"
+import { luna } from "@/ai/providers"
+import { speechAnalysisPrompt } from "@/ai/prompts"
 import { studyAccess } from "@/lib/server/study-access"
 import { generateText } from "ai"
 import { z } from "zod"
@@ -22,8 +22,8 @@ export async function POST(req: Request) {
 
   try {
     const result = await generateText({
-      ...tutorModel("balanced"),
-      system: systemPrompts["speech-analysis-japanese"].replace("{transcript}", "ユーザーのメッセージ"),
+      ...luna("low"),
+      system: speechAnalysisPrompt.replace("{transcript}", "ユーザーのメッセージ"),
       messages: [{ role: "user", content: parsed.data.transcript }],
     })
     return Response.json({ analysis: result.text, success: true })

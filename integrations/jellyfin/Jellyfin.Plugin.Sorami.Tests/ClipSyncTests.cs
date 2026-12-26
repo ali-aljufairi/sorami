@@ -72,17 +72,20 @@ public sealed class ClipSyncTests : IDisposable
     {
         public int Calls { get; private set; }
 
+        public SpeechSettings? Last { get; private set; }
+
         public bool Fail { get; set; }
 
         public Task<IReadOnlyList<Cue>> TranscribeAsync(MediaEntry item, SpeechSettings settings, int count, CancellationToken cancellationToken)
         {
             Calls++;
+            Last = settings;
             if (Fail)
             {
                 throw new HttpRequestException();
             }
 
-            return Task.FromResult<IReadOnlyList<Cue>>([new Cue(1000, 3000, "朝ご飯を食べました")]);
+            return Task.FromResult<IReadOnlyList<Cue>>([new Cue(1000, 3000, "朝ご飯を食べました", "朝ごはん")]);
         }
     }
 
@@ -103,6 +106,28 @@ public sealed class ClipSyncTests : IDisposable
             Sent.Add(request);
             return Task.FromResult(new SyncResult(request.Clips.Count, 0));
         }
+
+        public ShowsAnswer? Choices { get; set; }
+
+        public List<Show> Offered { get; private set; } = [];
+
+        public Task<ShowsAnswer?> ShowsAsync(Uri syncUrl, string token, ShowsRequest request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(ClipSettingsTests.Token, token);
+            Offered = [.. request.Shows];
+            return Task.FromResult(Choices);
+        }
+
+        public List<CheckLine> Checked { get; } = [];
+
+        public Func<CheckLine, string?> Verdict { get; set; } = line => line.Japanese;
+
+        public Task<IReadOnlyList<string?>> CheckAsync(Uri syncUrl, string token, CheckRequest request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(ClipSettingsTests.Token, token);
+            Checked.AddRange(request.Lines);
+            return Task.FromResult<IReadOnlyList<string?>>(request.Lines.Select(Verdict).ToList());
+        }
     }
 
     private (ClipSync Sync, FakeLibrary Library, FakeCutter Cutter, FakeSorami Sorami, ClipFiles Files) Build()
@@ -121,6 +146,87 @@ public sealed class ClipSyncTests : IDisposable
         config.PrivateTranscriptionToken = new string('b', 64);
         config.PreferSpeech = prefer;
         return ClipSettings.From(config);
+    }
+
+    private static readonly string Frieren = new('a', 32);
+
+    private static readonly string Gintama = new('b', 32);
+
+    [Fact]
+    public async Task MakesClipsOnlyFromChosenShowsAndKeepsOnesTurnedOff()
+    {
+        var (sync, library, cutter, sorami, files) = Build();
+        library.Entries.Add(Entry("f1") with { ShowId = Frieren });
+        library.Entries.Add(Entry("f2") with { ShowId = Frieren });
+        library.Entries.Add(Entry("g1") with { ShowId = Gintama });
+        var settings = ClipSettings.From(ClipSettingsTests.Config());
+        sorami.Choices = new ShowsAnswer([], false);
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.Equal([new Show(Frieren, "Show", 2), new Show(Gintama, "Show", 1)], sorami.Offered);
+        Assert.Empty(sorami.Sent[0].Clips);
+        Assert.Equal(0, library.Reads);
+
+        sorami.Choices = new ShowsAnswer([Gintama], false);
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.Equal(2, sorami.Sent[1].Clips.Count);
+        Assert.All(sorami.Sent[1].Clips, clip => Assert.Equal(Gintama, clip.ShowId));
+
+        sorami.Choices = new ShowsAnswer([], false);
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.Equal(sorami.Sent[1].Clips, sorami.Sent[2].Clips);
+        Assert.Equal(2, cutter.Cuts);
+        Assert.Equal(4, Directory.GetFiles(files.Folder).Length);
+    }
+
+    [Fact]
+    public void TakesOneEpisodeOfEachShowInTurn()
+    {
+        MediaEntry[] items = [
+            Entry("f1") with { ShowId = Frieren }, Entry("f2") with { ShowId = Frieren },
+            Entry("g1") with { ShowId = Gintama }, Entry("off") with { ShowId = "off" },
+        ];
+        Assert.Equal(["f1", "g1", "f2", "off"], ClipSync.TakeTurns(items, new HashSet<string> { Frieren, Gintama }).Select(i => i.ItemId));
+        Assert.Equal(["f1", "g1", "off", "f2"], ClipSync.TakeTurns(items, null).Select(i => i.ItemId));
+    }
+
+    [Fact]
+    public async Task AutomaticModeFollowsTheSwitchInSoramiAndReplacesUncheckedLines()
+    {
+        var (sync, library, _, sorami, _) = Build();
+        library.Entries.Add(Entry("a") with { ShowId = Frieren, Japanese = null });
+        var config = ClipSettingsTests.Config();
+        config.PrivateTranscriptionToken = new string('b', 64);
+        var settings = ClipSettings.From(config);
+        sorami.Choices = new ShowsAnswer([Frieren], false);
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.False(_speech.Last!.Cloud);
+        Assert.False(Assert.Single(sorami.Sent[0].Clips).Checked);
+        Assert.Empty(sorami.Checked);
+
+        sorami.Choices = new ShowsAnswer([Frieren], true);
+        sorami.Verdict = _ => "朝ご飯を食べた";
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.True(_speech.Last!.Cloud);
+        Assert.Equal(new CheckLine("朝ご飯を食べました", "朝ごはん", null), Assert.Single(sorami.Checked));
+        var clip = Assert.Single(sorami.Sent[1].Clips);
+        Assert.True(clip.Checked);
+        Assert.Equal("朝ご飯を食べた", clip.Japanese);
+        await sync.RunAsync(settings, null, CancellationToken.None);
+        Assert.Equal(2, _speech.Calls);
+    }
+
+    [Fact]
+    public async Task LeavesOutLinesSoramiCannotConfirm()
+    {
+        var (sync, library, cutter, sorami, _) = Build();
+        library.Entries.Add(Entry("a") with { ShowId = Frieren, Japanese = null });
+        sorami.Choices = new ShowsAnswer([Frieren], true);
+        sorami.Verdict = _ => null;
+        await sync.RunAsync(ClipSettings.From(ClipSettingsTests.Config()), null, CancellationToken.None);
+        await sync.RunAsync(ClipSettings.From(ClipSettingsTests.Config()), null, CancellationToken.None);
+        Assert.Empty(sorami.Sent[1].Clips);
+        Assert.Equal(1, _speech.Calls);
+        Assert.Equal(0, cutter.Cuts);
     }
 
     [Fact]
